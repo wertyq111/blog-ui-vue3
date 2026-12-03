@@ -7,7 +7,9 @@
 
     <h1 class="panel-title">欢迎回来 🌿</h1>
     <p class="panel-subtitle">
-      也来这座 <span class="em">小岛</span> 逛逛 —— 填好通行证就能上岸
+      也来这座
+      <span class="em">小岛</span>
+      逛逛 —— 填好通行证就能上岸
     </p>
 
     <el-form
@@ -79,8 +81,14 @@
           <div cursor-pointer h-50px w-170px flex-center @click="getCaptcha">
             <div v-if="codeLoading" class="ac-captcha-loading">
               <svg class="ac-captcha-loading-leaf" viewBox="0 0 40 40">
-                <path d="M5 35c10 0 20-5 28-13 5-5 7-12 7-22-10 0-17 2-22 7-8 8-13 18-13 28z" fill="#8ac68a" stroke="#794f27" stroke-width="2.5" stroke-linejoin="round"/>
-                <path d="M5 35c8-8 16-14 26-20" stroke="#794f27" stroke-width="1.5" fill="none"/>
+                <path
+                  d="M5 35c10 0 20-5 28-13 5-5 7-12 7-22-10 0-17 2-22 7-8 8-13 18-13 28z"
+                  fill="#8ac68a"
+                  stroke="#794f27"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                />
+                <path d="M5 35c8-8 16-14 26-20" stroke="#794f27" stroke-width="1.5" fill="none" />
               </svg>
             </div>
             <img
@@ -121,7 +129,8 @@
     </el-form>
 
     <div class="signup-tip">
-      还不是岛民？<span>请联系岛主开通</span>
+      还不是岛民？
+      <span>请联系岛主开通</span>
     </div>
   </div>
 </template>
@@ -138,7 +147,16 @@ const { t } = useI18n();
 const userStore = useUserStore();
 const route = useRoute();
 
-const emit = defineEmits(["update:modelValue", "field-focus", "field-blur", "password-visibility"]);
+const emit = defineEmits<{
+  "update:modelValue": [value: "login" | "register" | "resetPwd"];
+  "field-focus": [field: string];
+  "field-blur": [field: string];
+  "password-visibility": [visible: boolean];
+  "typing-tick": [payload: { field: string; length: number }];
+  "caps-lock": [active: boolean];
+  "login-error": [];
+  "login-success": [];
+}>();
 
 onMounted(() => getCaptcha());
 
@@ -207,16 +225,22 @@ async function handleLoginSubmit() {
     () => true,
     () => false
   );
-  if (!valid) return;
+  if (!valid) {
+    emit("login-error");
+    return;
+  }
 
   loading.value = true;
   try {
     await userStore.login(loginFormData).then(
       async () => {
+        emit("login-success");
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
         const redirectPath = (route.query.redirect as string) || "/dashboard";
         await router.push(decodeURIComponent(redirectPath));
       },
       (error) => {
+        emit("login-error");
         getCaptcha();
         throw error;
       }
@@ -229,6 +253,7 @@ async function handleLoginSubmit() {
 function checkCapsLock(event: KeyboardEvent) {
   if (event instanceof KeyboardEvent) {
     isCapsLock.value = event.getModifierState("CapsLock");
+    emit("caps-lock", isCapsLock.value);
   }
 }
 
@@ -236,7 +261,7 @@ function toOtherForm(type: "register" | "resetPwd") {
   emit("update:modelValue", type);
 }
 
-// Interaction events for CharacterScene
+// Interaction events for 3D plush characters
 function handleFocus(field: string) {
   emit("field-focus", field);
   if (field === "password") {
@@ -249,6 +274,8 @@ function handleBlur(field: string) {
 }
 
 function handleInput(field: string) {
+  const val = String((loginFormData as Record<string, unknown>)[field] ?? "");
+  emit("typing-tick", { field, length: val.length });
   if (field === "password") {
     syncPasswordVisibility();
   }
@@ -384,7 +411,9 @@ defineExpose({ loginFormData });
   box-shadow:
     0 6px 0 0 var(--cyber-primary-strong),
     0 0 0 4px rgba(25, 200, 185, 0.18) !important;
-  transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.18s;
+  transition:
+    transform 0.18s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.18s;
 
   &:hover,
   &:focus {
@@ -458,8 +487,23 @@ defineExpose({ loginFormData });
 }
 
 @keyframes ac-captcha-leaf-spin {
-  0% { transform: rotate(0deg) scale(0.95); }
-  50% { transform: rotate(180deg) scale(1.15); }
-  100% { transform: rotate(360deg) scale(0.95); }
+  0% {
+    transform: rotate(0deg) scale(0.95);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.15);
+  }
+  100% {
+    transform: rotate(360deg) scale(0.95);
+  }
+}
+
+.login-page--night .panel-subtitle .em {
+  background: #233b72;
+  color: #6ce8dc;
+}
+
+.login-page--night .ac-captcha-loading {
+  background: #1c284e;
 }
 </style>

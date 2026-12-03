@@ -65,6 +65,11 @@ export default defineConfig(({ mode, command }: ConfigEnv): UserConfig => {
                 rewrite: (path: string) =>
                   path.replace(new RegExp("^" + requiredEnv(env, "VITE_APP_BASE_API")), ""),
               },
+              // 同源代理后端静态上传资源，避免 3D CanvasTexture 绘入头像时触发 CORS 污染
+              "/uploads": {
+                changeOrigin: true,
+                target: new URL(requiredEnv(env, "VITE_APP_API_URL")).origin,
+              },
             },
           },
         }

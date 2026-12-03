@@ -1,259 +1,193 @@
 <template>
-  <div :class="['wb-hero', 'weather-mode-' + currentWeather]">
-    <WeatherScene :weather="currentWeather" />
+  <section
+    class="wb-hero wb-hero3d"
+    :class="['weather-mode-' + currentWeather, { 'wb-hero3d--fallback': sceneFailed }]"
+    aria-label="工作台三维箱庭横幅"
+  >
+    <!-- Three.js 箱庭舞台 -->
+    <div v-if="!sceneFailed" ref="stageEl" class="wb-hero3d-canvas"></div>
 
-    <!-- 顶部毛玻璃无缝跑马灯滚动胶囊 (3D HSL 质感) -->
-    <div class="hero-top-scroller">
-      <div class="hero-top-scroller__track">
-        <div class="hero-top-scroller__content">
-          <span class="scroller-date">{{ todayText }}</span>
-          <span class="scroller-divider">·</span>
-          <span class="scroller-weather">
-            <svg
-              viewBox="0 0 24 24"
-              width="13"
-              height="13"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="scroller-weather-icon"
-            >
-              <path d="M7 18a4 4 0 010-8 6 6 0 0111-2 4 4 0 011 8H7z" />
-            </svg>
-            {{ weatherText || "正在连线岛屿气象台..." }}
-          </span>
+    <!-- WebGL 不可用时的轻量动森风降级视图（保留全部核心入口与实时天气） -->
+    <div v-else class="wb-hero3d-fallback-inner">
+      <div class="wb-hero3d-fallback-left">
+        <span class="wb-hero3d-fallback-badge">DEVELOP WORKSPACE</span>
+        <div class="wb-hero3d-fallback-user">
+          <img class="wb-hero3d-fallback-avatar" :src="avatarSrc" :alt="nickname" />
+          <div>
+            <h1 class="wb-hero3d-fallback-title">
+              {{ greeting }}，
+              <em>{{ nickname || "岛主" }}</em>
+            </h1>
+            <p class="wb-hero3d-fallback-weather">
+              {{ currentWeatherMeta.emoji }}
+              {{ weatherText || `${weatherCity} ${currentWeatherMeta.label}` }}
+            </p>
+          </div>
         </div>
-        <!-- 复制一份用于无缝循环衔接 -->
-        <div class="hero-top-scroller__content" aria-hidden="true">
-          <span class="scroller-date">{{ todayText }}</span>
-          <span class="scroller-divider">·</span>
-          <span class="scroller-weather">
-            <svg
-              viewBox="0 0 24 24"
-              width="13"
-              height="13"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="scroller-weather-icon"
-            >
-              <path d="M7 18a4 4 0 010-8 6 6 0 0111-2 4 4 0 011 8H7z" />
-            </svg>
-            {{ weatherText || "正在连线岛屿气象台..." }}
-          </span>
-        </div>
+      </div>
+      <div class="wb-hero3d-fallback-actions">
+        <button
+          v-for="act in ACTION_ITEMS"
+          :key="act.id"
+          type="button"
+          class="wb-hero3d-fallback-btn"
+          :class="{ 'wb-hero3d-fallback-btn--primary': act.id === 'daily' }"
+          @click="navigateAction(act.id)"
+        >
+          <span>{{ act.icon }}</span>
+          <span>{{ act.label }}</span>
+        </button>
       </div>
     </div>
 
-    <div class="weather-picker" aria-label="切换天气动画">
+    <!-- 3D 地标实时投影迷你铭牌（点击直达对应业务页） -->
+    <div v-if="!sceneFailed && sceneReady && showPins" class="wb-hero3d-pins-layer">
       <button
-        v-for="weather in WEATHER_PRESETS"
-        :key="weather.key"
+        v-for="act in ACTION_ITEMS"
+        v-show="pinMap[act.id]?.visible"
+        :key="act.id"
         type="button"
-        :class="['weather-pick-btn', { 'weather-pick-btn-active': weather.key === currentWeather }]"
-        :title="weather.label"
-        @click="selectWeather(weather.key)"
+        class="wb-hero3d-pin"
+        :class="{ 'wb-hero3d-pin--primary': act.id === 'daily' }"
+        :style="pinStyle(act.id)"
+        :title="`前往「${act.landmark}」：${act.label}`"
+        @mouseenter="handlePinHover(act.id)"
+        @mouseleave="handlePinHover(null)"
+        @click="handlePinClick(act.id)"
       >
-        {{ weather.emoji }}
+        <span class="wb-hero3d-pin-icon">{{ act.icon }}</span>
+        <span class="wb-hero3d-pin-text">{{ act.label }}</span>
       </button>
     </div>
 
-    <!-- Leaf decorations -->
-    <svg class="hero-leaf-1" viewBox="0 0 80 80">
-      <path
-        d="M5 75c0-30 25-65 70-65 0 45-35 70-70 65z"
-        fill="#7cba70"
-        stroke="#4a8a36"
-        stroke-width="2"
-      />
-      <path d="M5 75q35-25 70-65" stroke="#4a8a36" stroke-width="1.5" fill="none" />
-    </svg>
-    <svg class="hero-leaf-2" viewBox="0 0 80 80">
-      <path
-        d="M75 5c0 30-25 65-70 65 0-45 35-70 70-65z"
-        fill="#d1da49"
-        stroke="#a3ad28"
-        stroke-width="2"
-      />
-    </svg>
+    <!-- 龙猫头顶实时对话气泡 -->
+    <div
+      v-if="!sceneFailed && sceneReady"
+      class="wb-hero3d-speech"
+      :class="{ 'wb-hero3d-speech--on': speechVisible && !!speechText }"
+      :style="speechStyle"
+    >
+      {{ speechText }}
+    </div>
 
-    <!-- Character mascot -->
-    <svg class="hero-char" viewBox="0 0 120 140">
-      <ellipse cx="60" cy="105" rx="46" ry="32" fill="#5a3a18" opacity="0.1" />
-      <path
-        d="M22 80 Q22 30 60 30 Q98 30 98 80 L98 130 L22 130 Z"
-        fill="url(#heroBodyGrad)"
-        stroke="#d5a830"
-        stroke-width="2"
-      />
-      <defs>
-        <linearGradient id="heroBodyGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#ffe48a" />
-          <stop offset="1" stop-color="#f7cd67" />
-        </linearGradient>
-      </defs>
-      <circle cx="60" cy="22" r="8" fill="#f8a6b2" stroke="#d6788a" stroke-width="1.5" />
-      <circle cx="60" cy="22" r="3" fill="#fff2ba" />
-      <circle cx="44" cy="62" r="6" fill="#fff" />
-      <circle cx="76" cy="62" r="6" fill="#fff" />
-      <circle cx="46" cy="64" r="3" fill="#25292f" />
-      <circle cx="78" cy="64" r="3" fill="#25292f" />
-      <circle cx="47" cy="63" r="1" fill="#fff" />
-      <circle cx="79" cy="63" r="1" fill="#fff" />
-      <ellipse cx="36" cy="78" rx="6" ry="3" fill="#f8a6b2" opacity="0.7" />
-      <ellipse cx="84" cy="78" rx="6" ry="3" fill="#f8a6b2" opacity="0.7" />
-      <path
-        d="M52 84 Q60 90 68 84"
-        stroke="#5a3a18"
-        stroke-width="2.5"
-        fill="none"
-        stroke-linecap="round"
-      />
-      <circle cx="106" cy="78" r="8" fill="#f7cd67" stroke="#d5a830" stroke-width="2" />
-    </svg>
+    <!-- 顶部轻提示 Toast -->
+    <Transition name="wb-hero3d-toast">
+      <div v-if="toastText" class="wb-hero3d-toast">{{ toastText }}</div>
+    </Transition>
 
-    <!-- Content row -->
-    <div class="hero-row">
-      <div class="hero-text">
-        <span class="hero-eyebrow">DEVELOP WORKSPACE</span>
-        <div class="hero-greet-row">
-          <h1 class="hero-title">
-            {{ greeting }}，
-            <em>{{ nickname }}</em>
-          </h1>
-          <WeatherAvatarFrame :src="avatarSrc" :alt="nickname" :weather="currentWeather" />
-        </div>
-      </div>
-      <!-- 时钟 + 快捷按钮：宽屏 display:contents 摊平成同级列，窄屏收成右侧竖列 -->
-      <div class="hero-side">
-        <WorkbenchTime class="hero-time" :weather="currentWeather" />
-        <div class="hero-actions">
-          <button
-            class="btn-ai btn-ai-primary"
-            @click="$router.push({ path: '/develop/work-daily', query: { action: 'add' } })"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="15"
-              height="15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M4 16L15 5l3 3-11 11H4v-3z" />
-            </svg>
-            记录日常
-          </button>
-          <button
-            class="btn-ai"
-            @click="$router.push({ path: '/develop/work-doc', query: { action: 'add' } })"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="15"
-              height="15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <rect x="5" y="4" width="14" height="16" rx="2" />
-              <path d="M9 8h6M9 12h6M9 16h4" />
-            </svg>
-            新建文档
-          </button>
-          <button
-            class="btn-ai"
-            @click="$router.push({ path: '/develop/todo', query: { action: 'add' } })"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="15"
-              height="15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M4 7h11M4 12h11M4 17h7" />
-              <path d="M18 6l2 2 3-3" />
-            </svg>
-            新建待办
-          </button>
-          <button
-            class="btn-ai"
-            @click="$router.push({ path: '/develop/convert-path', query: { tool: 'open' } })"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="15"
-              height="15"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M3 10.5L10 4l7 6.5" />
-              <path d="M5 9.5V16h10V9.5" />
-            </svg>
-            路径转换
-          </button>
-        </div>
+    <!-- 右上角紧凑天气开关（点击展开 12 种气象体验） -->
+    <div ref="weatherWrapEl" class="wb-hero3d-weather-wrap">
+      <button
+        type="button"
+        class="wb-hero3d-weather-toggle"
+        :title="`当前气象：${currentWeatherMeta.label}（点击切换）`"
+        @click="weatherMenuOpen = !weatherMenuOpen"
+      >
+        <span>{{ currentWeatherMeta.emoji }}</span>
+        <span class="wb-hero3d-weather-label">{{ currentWeatherMeta.label }}</span>
+        <span v-if="weatherTemp" class="wb-hero3d-weather-temp">{{ weatherTemp }}</span>
+      </button>
+
+      <div v-if="weatherMenuOpen" class="wb-hero3d-weather-picker" aria-label="切换箱庭气象">
+        <button
+          v-for="weather in WEATHER_OPTIONS"
+          :key="weather.key"
+          type="button"
+          class="wb-hero3d-weather-btn"
+          :class="{ 'wb-hero3d-weather-btn--active': weather.key === currentWeather }"
+          :title="weather.label"
+          @click="selectWeather(weather.key)"
+        >
+          {{ weather.emoji }}
+        </button>
       </div>
     </div>
-  </div>
+
+    <!-- 右下角轻量视角与箱庭互动控制栏 -->
+    <div v-if="!sceneFailed && sceneReady" class="wb-hero3d-tools">
+      <button
+        type="button"
+        class="wb-hero3d-tool-btn"
+        :class="{ 'wb-hero3d-tool-btn--active': !followingMascot }"
+        title="恢复俯视全貌视角"
+        @click="handleResetOverview"
+      >
+        <span>🧭</span>
+        <span class="wb-hero3d-tool-text">俯视</span>
+      </button>
+      <button
+        type="button"
+        class="wb-hero3d-tool-btn"
+        :class="{ 'wb-hero3d-tool-btn--active': followingMascot }"
+        title="切换视角跟拍巡岛龙猫"
+        @click="handleToggleFollow"
+      >
+        <span>🔍</span>
+        <span class="wb-hero3d-tool-text">跟拍</span>
+      </button>
+      <button
+        type="button"
+        class="wb-hero3d-tool-btn"
+        title="让龙猫去木栈桥钓鱼"
+        @click="handleStartFishing"
+      >
+        <span>🎣</span>
+        <span class="wb-hero3d-tool-text">钓鱼</span>
+      </button>
+      <button
+        type="button"
+        class="wb-hero3d-tool-btn"
+        title="召唤鲸鱼跃水、海豚、鲨鱼与南飞大雁"
+        @click="handleWildlifeShowcase"
+      >
+        <span>🐋</span>
+        <span class="wb-hero3d-tool-text">海景</span>
+      </button>
+      <button
+        type="button"
+        class="wb-hero3d-tool-btn"
+        :class="{ 'wb-hero3d-tool-btn--active': showPins }"
+        title="显示或隐藏建筑快捷铭牌"
+        @click="showPins = !showPins"
+      >
+        <span>🏷️</span>
+        <span class="wb-hero3d-tool-text">铭牌</span>
+      </button>
+    </div>
+  </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted } from "vue";
+import {
+  computed,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
+import { useRouter } from "vue-router";
 import { useUserStore } from "@/store/modules/user";
 import { resolveAvatar } from "@/utils/avatar";
-import WeatherScene from "./WeatherScene.vue";
-import WorkbenchTime from "./WorkbenchTime.vue";
-import WeatherAvatarFrame from "./WeatherAvatarFrame.vue";
 import WeatherAPI from "@/api/weather";
+import type {
+  ActionId,
+  HeroProfilePayload,
+  LandmarkPinCoord,
+  SpeechAnchorCoord,
+  WeatherMode,
+  WorkbenchHeroController,
+} from "./hero-scene/scene";
 
-const userStore = useUserStore();
-const nickname = computed(() => userStore.userInfo.nickname || userStore.userInfo.username || "");
-const avatarSrc = computed(() =>
-  resolveAvatar(userStore.userInfo.avatar, userStore.userInfo.gender)
-);
-
-const greeting = computed(() => {
-  const h = new Date().getHours();
-  if (h > 6 && h <= 11) return "早上好";
-  if (h > 11 && h <= 13) return "中午好";
-  if (h > 13 && h <= 18) return "下午好";
-  return "晚上好";
-});
-
-const todayText = computed(() => {
-  const now = new Date();
-  const weekdays = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-  return `今天是 ${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · ${weekdays[now.getDay()]}`;
-});
-
-const currentWeather = ref("partlyCloudy");
-const weatherText = ref("");
-const weatherCity = ref("杭州市");
-const DEFAULT_WEATHER_CITY_CODE = "330100";
-
-const WEATHER_PRESETS = [
+const WEATHER_OPTIONS = [
   { key: "sunny", label: "晴朗", emoji: "☀️" },
   { key: "partlyCloudy", label: "多云", emoji: "🌤️" },
   { key: "cloudy", label: "阴天", emoji: "☁️" },
   { key: "rain", label: "小雨", emoji: "🌧️" },
-  { key: "heavyRain", label: "大雨", emoji: "🌧️" },
-  { key: "thunder", label: "雷阵雨", emoji: "⛈️" },
+  { key: "heavyRain", label: "大雨", emoji: "⛈️" },
+  { key: "thunder", label: "雷阵雨", emoji: "🌩️" },
   { key: "snow", label: "下雪", emoji: "🌨️" },
   { key: "haze", label: "雾霾", emoji: "🌫️" },
   { key: "wind", label: "大风", emoji: "💨" },
@@ -262,9 +196,44 @@ const WEATHER_PRESETS = [
   { key: "night", label: "夜间", emoji: "🌙" },
 ] as const;
 
-type WeatherMode = (typeof WEATHER_PRESETS)[number]["key"];
+const ACTION_ITEMS: {
+  id: ActionId;
+  label: string;
+  landmark: string;
+  icon: string;
+  route: { path: string; query: Record<string, string> };
+}[] = [
+  {
+    id: "daily",
+    label: "记录日常",
+    landmark: "灵感树屋",
+    icon: "✎",
+    route: { path: "/develop/work-daily", query: { action: "add" } },
+  },
+  {
+    id: "doc",
+    label: "新建文档",
+    landmark: "奶油手账书屋",
+    icon: "📄",
+    route: { path: "/develop/work-doc", query: { action: "add" } },
+  },
+  {
+    id: "todo",
+    label: "新建待办",
+    landmark: "糖果任务亭",
+    icon: "☑",
+    route: { path: "/develop/todo", query: { action: "add" } },
+  },
+  {
+    id: "path",
+    label: "路径转换",
+    landmark: "星轨传送门",
+    icon: "⇄",
+    route: { path: "/develop/convert-path", query: { tool: "open" } },
+  },
+];
 
-const WEATHER_MAP: Record<string, string> = {
+const WEATHER_MAP: Record<string, WeatherMode> = {
   晴: "sunny",
   多云: "partlyCloudy",
   阴: "cloudy",
@@ -287,7 +256,7 @@ const WEATHER_MAP: Record<string, string> = {
   沙尘暴: "haze",
 };
 
-const WEATHER_LABEL: Record<string, string> = {
+const WEATHER_LABEL: Record<WeatherMode, string> = {
   sunny: "晴朗",
   partlyCloudy: "多云",
   cloudy: "阴天",
@@ -302,7 +271,7 @@ const WEATHER_LABEL: Record<string, string> = {
   night: "夜间",
 };
 
-const WEATHER_ADVICE: Record<string, string> = {
+const WEATHER_ADVICE: Record<WeatherMode, string> = {
   sunny: "天气不错，保持节奏，把今天的关键事项逐个完成。",
   partlyCloudy: "云层较多，节奏放稳一点，按计划推进就很好。",
   cloudy: "天气有点闷，但很适合静下心来处理复杂任务。",
@@ -317,22 +286,83 @@ const WEATHER_ADVICE: Record<string, string> = {
   night: "一切都安静下来，适合做收尾、复盘和打磨细节。",
 };
 
-function selectWeather(mode: WeatherMode) {
-  currentWeather.value = mode;
-  weatherText.value = buildWeatherText(weatherCity.value, WEATHER_LABEL[mode] || mode, 24, mode);
+const DEFAULT_WEATHER_CITY_CODE = "330100";
+
+const router = useRouter();
+const userStore = useUserStore();
+
+const nickname = computed(() => userStore.userInfo.nickname || userStore.userInfo.username || "");
+const avatarSrc = computed(() =>
+  resolveAvatar(userStore.userInfo.avatar, userStore.userInfo.gender)
+);
+
+const greeting = computed(() => {
+  const h = new Date().getHours();
+  if (h > 6 && h <= 11) return "早上好";
+  if (h > 11 && h <= 13) return "中午好";
+  if (h > 13 && h <= 18) return "下午好";
+  return "晚上好";
+});
+
+const currentWeather = ref<WeatherMode>(getDefaultWeather());
+const weatherText = ref("");
+const weatherCity = ref("杭州市");
+const weatherTemp = ref("");
+const weatherMenuOpen = ref(false);
+
+const stageEl = ref<HTMLElement | null>(null);
+const weatherWrapEl = ref<HTMLElement | null>(null);
+const sceneReady = ref(false);
+const sceneFailed = ref(false);
+const showPins = ref(true);
+const followingMascot = ref(false);
+
+const toastText = ref("");
+const speechText = ref("");
+const speechVisible = ref(false);
+const mascotAnchor = reactive<SpeechAnchorCoord>({ x: 0, y: 0, visible: false });
+const pinMap = reactive<Record<ActionId, LandmarkPinCoord>>({
+  daily: { id: "daily", x: 0, y: 0, visible: false },
+  doc: { id: "doc", x: 0, y: 0, visible: false },
+  todo: { id: "todo", x: 0, y: 0, visible: false },
+  path: { id: "path", x: 0, y: 0, visible: false },
+});
+
+let controller: WorkbenchHeroController | null = null;
+let unmounted = false;
+let toastTimer: number | null = null;
+let speechTimer: number | null = null;
+
+const currentWeatherMeta = computed(
+  () => WEATHER_OPTIONS.find((item) => item.key === currentWeather.value) ?? WEATHER_OPTIONS[1]
+);
+
+const speechStyle = computed(() => ({
+  transform: `translate3d(${Math.round(mascotAnchor.x)}px, ${Math.round(mascotAnchor.y)}px, 0) translate(-50%, -108%)`,
+}));
+
+function pinStyle(id: ActionId) {
+  const pt = pinMap[id];
+  return {
+    transform: `translate3d(${Math.round(pt.x)}px, ${Math.round(pt.y)}px, 0) translate(-50%, -100%)`,
+  };
 }
 
-function mapWeatherMode(raw: string, temp: number): string {
+function getDefaultWeather(): WeatherMode {
+  const h = new Date().getHours();
+  if (h >= 19 || h < 6) return "night";
+  return "partlyCloudy";
+}
+
+function mapWeatherMode(raw: string, temp: number): WeatherMode {
   const h = new Date().getHours();
   if (h >= 19 || h < 6) return "night";
 
   const month = new Date().getMonth() + 1;
-  const base = WEATHER_MAP[raw] ?? "partlyCloudy";
+  const base: WeatherMode = WEATHER_MAP[raw] ?? "partlyCloudy";
 
-  // 大风判定：部分天气描述含"风"字
   if (raw.includes("风")) return "wind";
 
-  // 樱花季：3-5月 + 晴/多云 + 15~28°C
   if (
     month >= 3 &&
     month <= 5 &&
@@ -346,7 +376,12 @@ function mapWeatherMode(raw: string, temp: number): string {
   return base;
 }
 
-function buildWeatherText(city: string, rawWeather: string, temp: number, mode: string): string {
+function buildWeatherText(
+  city: string,
+  rawWeather: string,
+  temp: number,
+  mode: WeatherMode
+): string {
   const label = WEATHER_LABEL[mode] || rawWeather;
   const advice = WEATHER_ADVICE[mode] || "按计划推进就很好。";
   if (mode === "sakura") {
@@ -358,63 +393,468 @@ function buildWeatherText(city: string, rawWeather: string, temp: number, mode: 
   return `${city}今天${label}，现在大约 ${temp}°C。${advice}`;
 }
 
-function getDefaultWeather(): string {
-  const h = new Date().getHours();
-  if (h >= 19 || h < 6) return "night";
-  return "partlyCloudy";
+function buildProfilePayload(): HeroProfilePayload {
+  const meta = currentWeatherMeta.value;
+  const badgeTemp = weatherTemp.value || meta.label;
+  return {
+    nickname: nickname.value || "岛主",
+    avatarSrc: avatarSrc.value,
+    greeting: greeting.value,
+    weatherSummary: weatherText.value,
+    weatherBadgeText: `${meta.emoji} ${weatherCity.value} · ${badgeTemp}`,
+  };
+}
+
+function showToast(text: string) {
+  toastText.value = text;
+  if (toastTimer !== null) window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toastText.value = "";
+  }, 2600);
+}
+
+function showSpeech(text: string) {
+  if (!text) return;
+  speechText.value = text;
+  speechVisible.value = true;
+  if (speechTimer !== null) window.clearTimeout(speechTimer);
+  speechTimer = window.setTimeout(() => {
+    speechVisible.value = false;
+  }, 4200);
+}
+
+function selectWeather(mode: WeatherMode) {
+  currentWeather.value = mode;
+  weatherMenuOpen.value = false;
+  const tempNum = Number.parseInt(weatherTemp.value, 10) || 24;
+  weatherText.value = buildWeatherText(
+    weatherCity.value,
+    WEATHER_LABEL[mode] || mode,
+    tempNum,
+    mode
+  );
+  const preset = controller?.setWeather(mode);
+  controller?.setProfile(buildProfilePayload());
+  if (preset) {
+    showToast(`${preset.emoji} 已切换为「${preset.label}」· 天空钟表与小岛气候同步`);
+  }
+}
+
+function navigateAction(id: ActionId) {
+  const target = ACTION_ITEMS.find((item) => item.id === id);
+  if (!target) return;
+  router.push(target.route);
+}
+
+function handlePinHover(id: ActionId | null) {
+  controller?.setHoverActionById(id);
+}
+
+function handlePinClick(id: ActionId) {
+  controller?.triggerActionById(id);
+  navigateAction(id);
+}
+
+function handleResetOverview() {
+  followingMascot.value = false;
+  controller?.resetOverview();
+  showToast("🧭 已复位工作小岛俯视全貌");
+}
+
+function handleToggleFollow() {
+  if (!controller) return;
+  followingMascot.value = controller.toggleFollowMascot();
+  showToast(followingMascot.value ? "🔍 正在跟拍巡岛龙猫" : "🧭 已切回俯视全貌视角");
+}
+
+function handleStartFishing() {
+  controller?.startFishing();
+}
+
+function handleWildlifeShowcase() {
+  controller?.triggerWildlifeShowcase();
+  showToast("🐋 鲸鱼跃水、海豚、鲨鱼与大雁群已集结！");
 }
 
 async function fetchWeather() {
   try {
     const data = await WeatherAPI.getWeather({ cityCode: DEFAULT_WEATHER_CITY_CODE });
-    const temp = parseFloat(data.temperature) || 0;
+    const temp = Number.parseFloat(data.temperature) || 0;
+    const roundedTemp = Math.round(temp);
     const mode = mapWeatherMode(data.weather, temp);
     weatherCity.value = data.city || weatherCity.value;
+    weatherTemp.value = `${roundedTemp}°C`;
     currentWeather.value = mode;
-    weatherText.value = buildWeatherText(weatherCity.value, data.weather, Math.round(temp), mode);
+    weatherText.value = buildWeatherText(weatherCity.value, data.weather, roundedTemp, mode);
+    if (controller) {
+      controller.setWeather(mode);
+      controller.setProfile(buildProfilePayload());
+    }
   } catch {
     currentWeather.value = getDefaultWeather();
   }
 }
 
-onMounted(() => {
-  currentWeather.value = getDefaultWeather();
+const onDocumentPointerDown = (ev: PointerEvent) => {
+  if (!weatherMenuOpen.value || !weatherWrapEl.value) return;
+  if (!weatherWrapEl.value.contains(ev.target as Node)) {
+    weatherMenuOpen.value = false;
+  }
+};
+
+const onVisibilityChange = () => {
+  if (!controller) return;
+  if (document.visibilityState === "visible") controller.resume();
+  else controller.pause();
+};
+
+watch([nickname, avatarSrc, greeting, weatherText, weatherTemp, weatherCity], () => {
+  controller?.setProfile(buildProfilePayload());
+});
+
+onMounted(async () => {
+  document.addEventListener("pointerdown", onDocumentPointerDown);
+  document.addEventListener("visibilitychange", onVisibilityChange);
   fetchWeather();
+
+  if (!stageEl.value) return;
+  try {
+    const { mountWorkbenchHero3D } = await import("./hero-scene/scene");
+    if (unmounted || !stageEl.value) return;
+
+    const baseUrl = import.meta.env.BASE_URL.endsWith("/")
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`;
+
+    controller = mountWorkbenchHero3D({
+      container: stageEl.value,
+      modelBaseUrl: `${baseUrl}models/workbench/`,
+      initialWeather: currentWeather.value,
+      initialProfile: buildProfilePayload(),
+      onSpeech: showSpeech,
+      onToast: showToast,
+      onActionTrigger: (id, toast) => {
+        showToast(toast);
+        navigateAction(id);
+      },
+      onFrameProject: (pins, mPin) => {
+        for (const p of pins) {
+          pinMap[p.id] = p;
+        }
+        mascotAnchor.x = mPin.x;
+        mascotAnchor.y = mPin.y;
+        mascotAnchor.visible = mPin.visible;
+      },
+    });
+    sceneReady.value = true;
+  } catch (err) {
+    console.error("Failed to initialize workbench 3D hero:", err);
+    sceneFailed.value = true;
+  }
+});
+
+onActivated(() => {
+  controller?.resume();
+});
+
+onDeactivated(() => {
+  controller?.pause();
+});
+
+onBeforeUnmount(() => {
+  unmounted = true;
+  document.removeEventListener("pointerdown", onDocumentPointerDown);
+  document.removeEventListener("visibilitychange", onVisibilityChange);
+  if (toastTimer !== null) window.clearTimeout(toastTimer);
+  if (speechTimer !== null) window.clearTimeout(speechTimer);
+  controller?.dispose();
+  controller = null;
 });
 </script>
 
 <style lang="scss" scoped>
-.wb-hero {
+.wb-hero3d {
   position: relative;
-  min-height: 180px;
-  border-radius: 26px;
-  border: 2px solid rgba(224, 216, 199, 0.82);
-  padding: 24px 30px 22px;
+  height: clamp(320px, 36vh, 410px);
+  min-height: 290px;
+  margin: 0;
   overflow: hidden;
+  user-select: none;
+  background: linear-gradient(180deg, #98d8f0 0%, #c9effa 58%, #54cfcb 100%);
+  border: 2px solid rgba(224, 216, 199, 0.85);
+  border-radius: 26px;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.56),
     0 5px 0 rgba(151, 135, 104, 0.18);
-  margin: 0;
 }
 
-.weather-picker {
+.wb-hero3d--fallback {
+  height: auto;
+  min-height: 168px;
+  padding: 22px 26px;
+  background: linear-gradient(135deg, #dff6f2 0%, #fdf7e6 100%);
+}
+
+.wb-hero3d-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* 降级视图 */
+.wb-hero3d-fallback-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wb-hero3d-fallback-left {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wb-hero3d-fallback-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ai-primary-active, #118c81);
+  letter-spacing: 2.5px;
+  background: #fff;
+  border-radius: 999px;
+}
+
+.wb-hero3d-fallback-user {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.wb-hero3d-fallback-avatar {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border: 3px solid #19c8b9;
+  border-radius: 50%;
+}
+
+.wb-hero3d-fallback-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 900;
+  color: #253e38;
+
+  em {
+    font-style: normal;
+    color: #118c81;
+  }
+}
+
+.wb-hero3d-fallback-weather {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #536f67;
+}
+
+.wb-hero3d-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.wb-hero3d-fallback-btn {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2c4740;
+  cursor: pointer;
+  background: #fff;
+  border: 2px solid rgba(224, 216, 199, 0.9);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 rgba(151, 135, 104, 0.18);
+}
+
+.wb-hero3d-fallback-btn--primary {
+  color: #fff;
+  background: linear-gradient(180deg, #3dd4c6 0%, #19c8b9 100%);
+  border-color: #19c8b9;
+}
+
+/* 3D 地标投影铭牌 */
+.wb-hero3d-pins-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.wb-hero3d-pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #253e38;
+  white-space: nowrap;
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(255, 253, 245, 0.94);
+  border: 1.5px solid rgba(25, 200, 185, 0.55);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(21, 56, 52, 0.18);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+
+  &:hover {
+    background: #fff;
+    border-color: #19c8b9;
+    box-shadow: 0 6px 16px rgba(25, 200, 185, 0.34);
+  }
+}
+
+.wb-hero3d-pin--primary {
+  color: #fff;
+  background: linear-gradient(180deg, #36d7c8 0%, #16b7a9 100%);
+  border-color: rgba(255, 255, 255, 0.85);
+
+  &:hover {
+    background: linear-gradient(180deg, #43dfd1 0%, #19c8b9 100%);
+  }
+}
+
+.wb-hero3d-pin-icon {
+  font-size: 12px;
+}
+
+/* 龙猫对话气泡 */
+.wb-hero3d-speech {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 6;
+  max-width: 220px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #253e38;
+  pointer-events: none;
+  background: rgba(255, 253, 246, 0.96);
+  border: 1.5px solid rgba(25, 200, 185, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 6px 16px rgba(17, 50, 48, 0.16);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.wb-hero3d-speech--on {
+  opacity: 1;
+}
+
+/* 顶部提示 */
+.wb-hero3d-toast {
   position: absolute;
   top: 14px;
-  right: 14px;
-  z-index: 5;
-  //display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  max-width: 360px;
-  padding: 5px;
-  background: rgba(255, 255, 255, 0.85);
-  border: 2px solid var(--cyber-border-strong, var(--ai-border));
+  left: 50%;
+  z-index: 8;
+  padding: 6px 16px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #253e38;
+  white-space: nowrap;
+  pointer-events: none;
+  background: rgba(255, 253, 245, 0.96);
+  border: 1.5px solid rgba(25, 200, 185, 0.45);
   border-radius: 999px;
-  box-shadow: 0 3px 0 0 var(--ai-shadow-color);
-  display: none;
+  box-shadow: 0 6px 16px rgba(18, 56, 52, 0.16);
+  transform: translateX(-50%);
 }
 
-.weather-pick-btn {
+.wb-hero3d-toast-enter-active,
+.wb-hero3d-toast-leave-active {
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+
+.wb-hero3d-toast-enter-from,
+.wb-hero3d-toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, -6px);
+}
+
+/* 右上角天气控制 */
+.wb-hero3d-weather-wrap {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.wb-hero3d-weather-toggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #253e38;
+  cursor: pointer;
+  background: rgba(255, 253, 246, 0.9);
+  border: 1.5px solid rgba(224, 216, 199, 0.9);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(21, 56, 52, 0.14);
+  transition:
+    background 0.18s ease,
+    transform 0.16s ease;
+
+  &:hover {
+    background: #fff;
+    transform: translateY(-1px);
+  }
+}
+
+.wb-hero3d-weather-temp {
+  padding-left: 6px;
+  font-size: 11.5px;
+  color: #118c81;
+  border-left: 1px solid rgba(17, 140, 129, 0.25);
+}
+
+.wb-hero3d-weather-picker {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  padding: 6px;
+  background: rgba(255, 253, 246, 0.95);
+  border: 1.5px solid rgba(224, 216, 199, 0.92);
+  border-radius: 16px;
+  box-shadow: 0 8px 20px rgba(21, 56, 52, 0.18);
+}
+
+.wb-hero3d-weather-btn {
   display: grid;
   place-items: center;
   width: 30px;
@@ -427,372 +867,92 @@ onMounted(() => {
   border: 0;
   border-radius: 50%;
   transition:
-    background 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
+    background 0.16s ease,
+    transform 0.16s ease;
 
   &:hover {
-    background: rgba(230, 249, 246, 0.95);
+    background: rgba(25, 200, 185, 0.14);
     transform: scale(1.1);
   }
 }
 
-.weather-pick-btn-active {
-  background: var(--ai-primary);
-  box-shadow: 0 2px 0 0 var(--ai-primary-active);
+.wb-hero3d-weather-btn--active {
+  background: #19c8b9;
+  box-shadow: 0 2px 0 rgba(17, 140, 129, 0.45);
 }
 
-// Hero row (content layer)
-.hero-row {
-  position: relative;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  min-height: 132px;
-  padding-top: 18px;
-}
-
-.hero-text {
-  min-width: 0;
-  position: relative;
-  z-index: 4;
-}
-
-// 动森 HUD 实时时钟（中文 + 贪吃豆边框），居中在问候语与操作按钮之间的空档
-.hero-time {
-  position: relative;
-  z-index: 4;
-  flex-shrink: 0;
-  margin: 0 auto;
-}
-
-.hero-eyebrow {
-  font-size: 11px;
-  letter-spacing: 3px;
-  font-weight: 800;
-  color: var(--el-color-primary-dark-2, var(--ai-primary-active));
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: #fff;
-  padding: 4px 12px;
-  border-radius: 999px;
-  box-shadow: 0 2px 0 0 var(--ai-shadow-color);
-
-  &::before {
-    content: "";
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--cyber-primary, var(--ai-primary));
-  }
-}
-
-.hero-greet-row {
-  display: flex;
-  align-items: center;
-  // 环显示 290px，不透明外沿比 200px 布局框多伸出约 17px（gap 按布局框边缘算）；
-  // gap 44px 扣掉外沿后昵称与环之间约有 27px 可见间距
-  gap: 44px;
-  // 环是 absolute 的 290px，布局框右侧外溢 46px（其中不透明环体约 18px，其余是素材透明留白），
-  // 这段完全不占布局。不补出来的话 .hero-row 的 gap 是"假"的，右邻的时钟会直接压在环上。
-  padding-right: 46px;
-}
-
-.hero-title {
-  font-size: 28px;
-  font-weight: 900;
-  letter-spacing: 0;
-  margin: 10px 0 6px;
-  color: var(--cyber-text, var(--ai-text));
-
-  em {
-    color: var(--el-color-primary-dark-2, var(--ai-primary-active));
-    font-style: normal;
-  }
-}
-
-.hero-top-scroller {
+/* 右下角互动栏 */
+.wb-hero3d-tools {
   position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
+  right: 12px;
+  bottom: 12px;
+  z-index: 7;
   display: flex;
-  align-items: center;
-  padding: 5px 0;
-  font-size: 11.5px;
-  font-weight: 800;
-  color: var(--cyber-text, var(--ai-text));
-  max-width: min(460px, 80vw - 40px);
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.hero-top-scroller__track {
-  display: flex;
-  gap: 28px;
-  animation: heroTicker 22s linear infinite;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  background: rgba(255, 253, 246, 0.78);
+  border: 1.5px solid rgba(224, 216, 199, 0.85);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(21, 56, 52, 0.14);
+  transition: background 0.18s ease;
 
   &:hover {
-    animation-play-state: paused;
+    background: rgba(255, 253, 246, 0.95);
   }
 }
 
-.hero-top-scroller__content {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.scroller-date {
-  font-weight: 800;
-}
-
-.scroller-divider {
-  color: var(--cyber-text-2, #a39580);
-  opacity: 0.5;
-}
-
-.scroller-weather {
-  display: flex;
-  align-items: center;
+.wb-hero3d-tool-btn {
+  display: inline-flex;
   gap: 4px;
-  color: var(--cyber-text, var(--ai-text));
-}
-
-.scroller-weather-icon {
-  color: var(--ai-warning);
-  animation: scroller-weather-float 2.5s ease-in-out infinite alternate;
-}
-
-@keyframes heroTicker {
-  0% {
-    transform: translate3d(0, 0, 0);
-  }
-  100% {
-    transform: translate3d(calc(-50% - 14px), 0, 0);
-  }
-}
-
-@keyframes scroller-weather-float {
-  0% {
-    transform: translateY(0.5px);
-  }
-  100% {
-    transform: translateY(-1px);
-  }
-}
-
-// 时钟 + 按钮的容器。宽屏用 display:contents 摊平，两者仍是 .hero-row 的直接 flex 项，
-// 与加这层 div 之前完全等价；窄屏才实体化成右侧竖列。
-.hero-side {
-  display: contents;
-}
-
-.hero-actions {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 4;
-  padding-right: 26px;
-}
-
-// Island-style 3D buttons
-.btn-ai {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 17px;
-  font-family: inherit;
+  padding: 5px 10px;
+  font-size: 12px;
   font-weight: 700;
-  font-size: 13px;
-  background: #fff;
-  color: var(--cyber-text, var(--ai-text));
-  border: 2px solid rgba(224, 216, 199, 0.88);
-  border-radius: 999px;
+  color: #2c4740;
   cursor: pointer;
-  line-height: 1;
-  box-shadow: 0 4px 0 0 var(--ai-shadow-color);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
   transition:
-    transform 0.18s,
-    box-shadow 0.18s;
+    background 0.16s ease,
+    color 0.16s ease;
 
   &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 0 0 var(--ai-shadow-color);
-  }
-  &:active {
-    transform: translateY(3px);
-    box-shadow: 0 1px 0 0 var(--ai-shadow-color);
+    background: rgba(25, 200, 185, 0.16);
   }
 }
 
-.btn-ai-primary {
-  background: linear-gradient(180deg, #3dd4c6 0%, var(--ai-primary) 100%);
-  border-color: var(--cyber-primary, var(--ai-primary));
+.wb-hero3d-tool-btn--active {
   color: #fff;
-  box-shadow: 0 4px 0 0 var(--ai-primary-active);
+  background: #19c8b9;
 
   &:hover {
-    box-shadow: 0 6px 0 0 var(--ai-primary-active);
-  }
-  &:active {
-    box-shadow: 0 1px 0 0 var(--ai-primary-active);
-  }
-}
-
-// Leaf decorations
-.hero-leaf-1 {
-  position: absolute;
-  left: -10px;
-  bottom: -10px;
-  width: 90px;
-  opacity: 0.9;
-  transform: rotate(-15deg);
-  z-index: 4;
-}
-
-.hero-leaf-2 {
-  position: absolute;
-  right: 240px;
-  bottom: 0;
-  width: 60px;
-  opacity: 0.9;
-  z-index: 4;
-}
-
-// Character mascot
-.hero-char {
-  position: absolute;
-  right: 16px;
-  bottom: -7px;
-  width: 92px;
-  height: 112px;
-  z-index: 4;
-}
-
-// Dark weather text overrides
-.weather-mode-thunder,
-.weather-mode-night,
-.weather-mode-heavyRain,
-.weather-mode-rain {
-  .weather-picker {
-    background: rgba(255, 255, 255, 0.15);
-    border-color: rgba(255, 255, 255, 0.3);
-    box-shadow: 0 3px 0 0 rgba(0, 0, 0, 0.3);
-  }
-
-  .weather-pick-btn:not(.weather-pick-btn-active):hover {
-    background: rgba(255, 255, 255, 0.15);
-  }
-
-  .hero-title {
-    color: #f8f4d8;
-  }
-  .hero-title em {
-    color: #82d5bb;
-  }
-  .hero-top-scroller {
-    color: #f8f4d8;
-
-    .scroller-weather {
-      color: #f8f4d8;
-    }
-    .scroller-divider {
-      color: #829df0;
-      opacity: 0.6;
-    }
-  }
-}
-
-// 三列（问候语 | 时钟 | 按钮）诚实占位 = 466 + 24 + 300 + 24 + 508 = 1322px 行宽，
-// 侧栏展开(230px)时对应 viewport 约 1660px。低于此把时钟收到按钮上方，而不是隐藏时钟。
-@media (max-width: 1660px) {
-  .hero-side {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    flex-shrink: 0;
-    gap: 14px;
-  }
-  // 竖列后时钟不再靠 margin:0 auto 吃剩余空间，改由 .hero-text 撑开
-  .hero-time {
-    margin: 0;
-  }
-  .hero-text {
-    flex: 1;
-  }
-  // 空间已经够，不该再把「早上好，昵称」压成两三行
-  .hero-title {
-    white-space: nowrap;
-  }
-  // 吉祥物固定在右下角，向内伸进内容区 78px，竖列后必然被按钮压住；
-  // 让位需要 66px 横向余量，1300~1450 区间根本没有，只能收起
-  .hero-char {
-    display: none;
-  }
-  // 这条 padding 原本是给吉祥物让位的，吉祥物已隐藏；
-  // 留着会让按钮右沿比时钟右沿内缩 26px，竖列下两者必须对齐
-  .hero-actions {
-    padding-right: 0;
-  }
-}
-
-// 竖列也放不下一排 4 个按钮时折成 2×2
-@media (max-width: 1300px) {
-  .hero-actions {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    width: max-content;
-  }
-}
-
-// 侧栏要到 992px 才自动收起，1024 这类宽度 hero 只有 774px，
-// 200px 头像 + 46px 环外沿再也让不出位置，这一档把环整体缩小
-@media (max-width: 1100px) {
-  .weather-avatar-frame {
-    --waf-size: 160px;
-    --waf-ring: 232px;
-  }
-  .hero-greet-row {
-    gap: 34px;
-    padding-right: 36px; // 232px 环的右侧外溢
-  }
-  // 右列宽度由时钟固定的 300px 决定（不是按钮的 236px），这一档剩给问候语的空间
-  // 已经不足以让标题独占一行，放开 nowrap 让它正常折行，否则会溢出压到时钟上
-  .hero-title {
-    white-space: normal;
-  }
-  .hero-leaf-2 {
-    right: 20px;
+    background: #14b3a5;
   }
 }
 
 @media (max-width: 768px) {
-  .wb-hero {
-    padding: 20px;
-    border-radius: 24px;
+  .wb-hero3d {
+    height: 290px;
+    border-radius: 22px;
   }
-  .hero-row {
-    flex-direction: column;
-    align-items: flex-start;
+
+  .wb-hero3d-weather-label {
+    display: none;
   }
-  .hero-title {
-    font-size: 24px;
+
+  .wb-hero3d-tool-text {
+    display: none;
   }
-  // 整体纵向后右侧竖列改为整行左对齐
-  .hero-side {
-    align-items: flex-start;
-    width: 100%;
+
+  .wb-hero3d-tool-btn {
+    padding: 5px 8px;
   }
-  .hero-actions {
-    width: 100%;
-    justify-content: flex-start;
+
+  .wb-hero3d-pin {
+    padding: 4px 8px;
+    font-size: 11px;
   }
 }
 </style>
