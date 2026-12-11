@@ -52,12 +52,12 @@
         </el-col>
       </el-row>
       <el-row :gutter="15">
-        <el-col :sm="16">
+        <el-col :sm="10">
           <el-form-item label="标签" prop="tagString">
             <Input v-model="formData.tagString" placeholder="多个标签用英文逗号分隔" allow-clear />
           </el-form-item>
         </el-col>
-        <el-col :sm="4">
+        <el-col :sm="5">
           <el-form-item label="状态" prop="status">
             <Switch v-model="statusOn">
               <template #checked>启用</template>
@@ -68,6 +68,14 @@
         <el-col :sm="4">
           <el-form-item label="置顶" prop="isPin">
             <Switch v-model="pinOn" />
+          </el-form-item>
+        </el-col>
+        <el-col :sm="5">
+          <el-form-item label="公开" prop="isPublic">
+            <Switch v-model="publicOn">
+              <template #checked>公开</template>
+              <template #unchecked>私密</template>
+            </Switch>
           </el-form-item>
         </el-col>
       </el-row>
@@ -124,6 +132,7 @@ interface DocFormState {
   priority: number;
   source: string;
   isPin: number;
+  isPublic: number;
 }
 
 const initialFormData: DocFormState = {
@@ -137,6 +146,7 @@ const initialFormData: DocFormState = {
   priority: 0,
   source: "",
   isPin: 0,
+  isPublic: 0,
 };
 
 const formData = reactive<DocFormState>({ ...initialFormData });
@@ -179,6 +189,13 @@ const pinOn = computed<boolean>({
   },
 });
 
+const publicOn = computed<boolean>({
+  get: () => formData.isPublic === 1,
+  set: (value) => {
+    formData.isPublic = value ? 1 : 0;
+  },
+});
+
 const rules: FormRules = {
   title: [{ required: true, message: "请输入标题", trigger: "blur" }],
   content: [{ required: true, message: "请输入内容", trigger: "blur" }],
@@ -212,6 +229,7 @@ async function openDialog(): Promise<void> {
         priority: info.priority ?? 0,
         source: info.source || "",
         isPin: info.isPin ?? 0,
+        isPublic: info.isPublic ?? 0,
       });
     } finally {
       loading.value = false;
@@ -256,6 +274,7 @@ const handleSubmit = useDebounceFn(async () => {
     priority: formData.priority,
     source: formData.source,
     isPin: formData.isPin,
+    isPublic: formData.isPublic,
   };
 
   loading.value = true;

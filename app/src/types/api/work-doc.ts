@@ -8,6 +8,7 @@ export interface WorkDocQueryParams extends BaseQueryParams {
   status?: number;
   templateType?: string;
   isPin?: number;
+  isPublic?: number;
   priority?: number;
 }
 
@@ -24,6 +25,7 @@ export interface WorkDocItem {
   priority: number;
   source: string;
   isPin: number;
+  isPublic?: number;
   createTime: string;
   updateTime: string;
 }
@@ -40,6 +42,7 @@ export interface WorkDocForm {
   priority?: number;
   source?: string;
   isPin?: number;
+  isPublic?: number;
 }
 
 /** 工作文档分页结果 */

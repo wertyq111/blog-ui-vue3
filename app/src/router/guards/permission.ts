@@ -17,6 +17,11 @@ export function setupPermissionGuard() {
     NProgress.start();
 
     try {
+      // 公开页面（如 /docs、/docs/:id）直接放行，避免浏览器残留过期 token 触发 401 重定向登录页
+      if (to.meta?.public) {
+        return true;
+      }
+
       const isLoggedIn = useUserStore().isLoggedIn();
 
       // 未登录处理

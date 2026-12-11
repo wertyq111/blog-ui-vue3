@@ -81,6 +81,15 @@
               :options="templateFilterOptions"
             />
           </div>
+          <div class="filter-field">
+            <label class="filter-label">公开状态：</label>
+            <AnimalSelect
+              v-model="publicModel"
+              class="filter-select"
+              placeholder="全部"
+              :options="publicOptions"
+            />
+          </div>
           <Button type="primary" size="small" @click="handleQuery">
             <SystemIco name="search" :size="13" />
             查询
@@ -118,8 +127,9 @@
                   <th style="width: 180px">标签</th>
                   <th style="width: 90px">优先级</th>
                   <th style="width: 90px">状态</th>
+                  <th style="width: 90px">公开</th>
                   <th style="width: 170px">更新时间</th>
-                  <th style="width: 200px">操作</th>
+                  <th style="width: 240px">操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -150,9 +160,28 @@
                       {{ row.status === 1 ? "启用" : "停用" }}
                     </AnimalTag>
                   </td>
+                  <td>
+                    <Switch
+                      :model-value="row.isPublic === 1"
+                      size="small"
+                      :loading="publicLoadingIds.has(row.id)"
+                      :disabled="publicLoadingIds.has(row.id)"
+                      @update:model-value="(val: boolean) => handleTogglePublic(row, val)"
+                    />
+                  </td>
                   <td class="cell-mono">{{ row.updateTime }}</td>
                   <td>
                     <span class="tbl-actions">
+                      <a
+                        v-if="row.isPublic === 1 && row.status === 1"
+                        class="action-link act-assign doc-public-link"
+                        :href="`/#/docs/${row.id}`"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <SystemIco name="expand" :size="12" />
+                        前台
+                      </a>
                       <span class="action-link act-edit" @click="handleEditClick(row)">
                         <SystemIco name="edit" :size="12" />
                         修改
@@ -169,7 +198,7 @@
                   </td>
                 </tr>
                 <tr v-if="!loading && dataList.length === 0" class="empty-row">
-                  <td colspan="7">暂无数据</td>
+                  <td colspan="8">暂无数据</td>
                 </tr>
               </tbody>
             </table>
@@ -202,10 +231,7 @@
       @done="fetchList"
     />
 
-    <WorkDocPreview
-      v-model:visible="previewVisible"
-      :data="previewDoc"
-    />
+    <WorkDocPreview v-model:visible="previewVisible" :data="previewDoc" />
   </div>
 </template>
 
@@ -214,11 +240,10 @@ import { confirm, message } from "@/utils/feedback";
 import { computed, onActivated, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import { Button, Input } from "animal-island-vue";
+import { Button, Input, Switch } from "animal-island-vue";
 import AnimalSelect from "@/components/AnimalSelect/index.vue";
 import AnimalTree from "@/components/AnimalTree/index.vue";
 import AnimalTag from "@/components/AnimalTag/index.vue";
-import AnimalMarkdown from "@/components/AnimalMarkdown/index.vue";
 import SystemIco from "@/components/AdminPage/SystemIco.vue";
 import WorkDocAPI from "@/api/develop/work-doc";
 import WorkDocCategoryAPI from "@/api/develop/work-doc-category";
@@ -239,9 +264,11 @@ const queryParams = reactive<WorkDocQueryParams>({
   categoryId: undefined,
   status: undefined,
   templateType: undefined,
+  isPublic: undefined,
 });
 
 const loading = ref(false);
+const publicLoadingIds = reactive(new Set<number>());
 const total = ref(0);
 const dataList = ref<WorkDocItem[]>([]);
 const categoryTree = ref<WorkDocCategoryItem[]>([]);
@@ -268,6 +295,12 @@ const templateFilterOptions = [
   { key: "knowledge", label: "知识点" },
 ];
 
+const publicOptions = [
+  { key: "", label: "全部" },
+  { key: "1", label: "公开" },
+  { key: "0", label: "私密" },
+];
+
 const statusModel = computed<string>({
   get: () => (queryParams.status == null ? "" : String(queryParams.status)),
   set: (value) => {
@@ -279,6 +312,13 @@ const templateModel = computed<string>({
   get: () => queryParams.templateType ?? "",
   set: (value) => {
     queryParams.templateType = value === "" ? undefined : value;
+  },
+});
+
+const publicModel = computed<string>({
+  get: () => (queryParams.isPublic == null ? "" : String(queryParams.isPublic)),
+  set: (value) => {
+    queryParams.isPublic = value === "" ? undefined : Number(value);
   },
 });
 
@@ -344,6 +384,7 @@ function handleResetQuery(): void {
   queryParams.keyword = "";
   queryParams.status = undefined;
   queryParams.templateType = undefined;
+  queryParams.isPublic = undefined;
   handleQuery();
 }
 
@@ -394,6 +435,23 @@ function handlePreview(row: WorkDocItem): void {
 function copyMarkdownLink(row: WorkDocItem): void {
   const link = `[${row.title}](/#/develop/work-doc?id=${row.id})`;
   navigator.clipboard.writeText(link).then(() => message.success("Markdown 链接已复制"));
+}
+
+async function handleTogglePublic(row: WorkDocItem, val: boolean): Promise<void> {
+  if (publicLoadingIds.has(row.id)) return;
+  const prev = row.isPublic ?? 0;
+  const next = val ? 1 : 0;
+  row.isPublic = next;
+  publicLoadingIds.add(row.id);
+  try {
+    await WorkDocAPI.updatePublic(row.id, next);
+    message.success(val ? "已设为公开" : "已设为私密");
+  } catch {
+    row.isPublic = prev;
+    // 失败提示由 request 拦截器通过 @/utils/feedback 统一弹出，此处回滚行状态
+  } finally {
+    publicLoadingIds.delete(row.id);
+  }
 }
 
 function handleDelete(id: number): void {
@@ -578,5 +636,9 @@ watch(
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.doc-public-link {
+  text-decoration: none;
 }
 </style>

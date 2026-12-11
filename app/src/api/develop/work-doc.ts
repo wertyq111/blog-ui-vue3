@@ -19,6 +19,7 @@ const WorkDocAPI = {
         status: filters.status,
         template_type: filters.templateType,
         is_pin: filters.isPin,
+        is_public: filters.isPublic,
         priority: filters.priority,
       },
       __returnEnvelope: true,
@@ -41,6 +42,15 @@ const WorkDocAPI = {
       url: `${BASE_URL}/${id}`,
       method: "post",
       data,
+    });
+  },
+
+  /** 切换工作文档公开状态 */
+  updatePublic(id: number, isPublic: number) {
+    return request<any, WorkDocItem>({
+      url: `${BASE_URL}/public/${id}`,
+      method: "post",
+      data: { isPublic },
     });
   },
 

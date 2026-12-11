@@ -6,7 +6,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { MdEditor, MdPreview, type ExposeParam } from "md-editor-v3";
+import { MdEditor, MdPreview, type ExposeParam, type HeadList } from "md-editor-v3";
 import "md-editor-v3/lib/style.css";
 import "md-editor-v3/lib/preview.css";
 import { useSettingsStore } from "@/store/modules/settings";
@@ -56,6 +56,8 @@ const props = withDefaults(
     editable?: boolean;
     previewOnly?: boolean;
     toolbars?: string[];
+    theme?: "light" | "dark";
+    editorId?: string;
   }>(),
   {
     modelValue: "",
@@ -65,10 +67,16 @@ const props = withDefaults(
   }
 );
 
-const emit = defineEmits<{ "update:modelValue": [value: string] }>();
+const emit = defineEmits<{
+  "update:modelValue": [value: string];
+  "catalog-change": [list: HeadList[]];
+}>();
 
 const settingsStore = useSettingsStore();
 const isDark = computed(() => settingsStore.effectiveDarkMode);
+const resolvedTheme = computed<"light" | "dark">(
+  () => props.theme ?? (isDark.value ? "dark" : "light")
+);
 
 const model = computed({
   get: () => props.modelValue,
@@ -119,20 +127,23 @@ const handleDrop = async (event: DragEvent) => {
 // md-editor-v3 prop 类型较复杂，用 Record 透传，避免逐 prop 严格校验
 const editorAttrs = computed<Record<string, any>>(() => ({
   class: ["animal-md"],
-  theme: isDark.value ? "dark" : "light",
+  theme: resolvedTheme.value,
   style: { height: props.height },
   previewOnly: false,
   disabled: !props.editable,
   toolbars: props.toolbars ?? DEFAULT_TOOLBARS,
   onUploadImg: handleUploadImg,
   onDrop: handleDrop,
+  ...(props.editorId ? { id: props.editorId } : {}),
 }));
 
 const previewAttrs = computed<Record<string, any>>(() => ({
   class: ["animal-md", "animal-md--preview"],
-  theme: isDark.value ? "dark" : "light",
+  theme: resolvedTheme.value,
   style: { height: props.height },
   previewOnly: true,
+  onGetCatalog: (list: HeadList[]) => emit("catalog-change", list),
+  ...(props.editorId ? { id: props.editorId } : {}),
 }));
 </script>
 
@@ -214,4 +225,3 @@ const previewAttrs = computed<Record<string, any>>(() => ({
   overflow: visible !important;
 }
 </style>
-

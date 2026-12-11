@@ -31,6 +31,20 @@ export const constantRoutes: RouteRecordRaw[] = [
     meta: { hidden: true },
   },
 
+  // 公开开发文档阅读页（匿名可访问，不需要 Layout 包裹）
+  {
+    path: "/docs",
+    name: "PublicDocs",
+    component: () => import("@/views/docs/index.vue"),
+    meta: { hidden: true, public: true },
+  },
+  {
+    path: "/docs/:id(\\d+)",
+    name: "PublicDocDetail",
+    component: () => import("@/views/docs/index.vue"),
+    meta: { hidden: true, public: true },
+  },
+
   {
     path: "/:pathMatch(.*)*",
     name: "PathCatchAll",

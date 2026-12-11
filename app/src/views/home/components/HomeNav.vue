@@ -3,14 +3,25 @@
   <nav class="nav">
     <div class="brand">
       <div class="brand-mark">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 21c4 0 8-2 11-7 2-3 3-7 3-11-4 0-8 1-11 4-3 3-5 7-5 12 0 1 0 2 2 2z"/>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 21c4 0 8-2 11-7 2-3 3-7 3-11-4 0-8 1-11 4-3 3-5 7-5 12 0 1 0 2 2 2z" />
         </svg>
       </div>
       <span class="brand-text">{{ brandName }}</span>
     </div>
     <div class="nav-links">
-      <a class="nav-link nav-link-active" href="javascript:void(0)" @click="scrollToSection('hero')">
+      <a
+        class="nav-link nav-link-active"
+        href="javascript:void(0)"
+        @click="scrollToSection('hero')"
+      >
         <span class="nav-link-finger"></span>
         <span class="nav-link-text">概览</span>
       </a>
@@ -22,9 +33,13 @@
         <span class="nav-link-finger"></span>
         <span class="nav-link-text">关于</span>
       </a>
+      <router-link class="nav-link" to="/docs">
+        <span class="nav-link-finger"></span>
+        <span class="nav-link-text">开发文档</span>
+      </router-link>
     </div>
     <div class="nav-spacer"></div>
-    
+
     <!-- 动态本地时钟小挂件 -->
     <div class="nav-clock" :title="'当前时段: ' + periodName">
       <span class="clock-icon">{{ periodIcon }}</span>
@@ -69,6 +84,9 @@
         </span>
       </span>
     </button>
+
+    <!-- 移动端（≤900px 隐藏 .nav-links 时）顶栏保留紧凑文档入口 -->
+    <router-link class="nav-mobile-docs" to="/docs" aria-label="开发文档">文档</router-link>
 
     <router-link v-if="!loggedIn" class="btn-ai btn-ai-sm btn-ai-primary" to="/login">
       <span class="btn-ai-finger"></span>
@@ -128,6 +146,22 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   color: #fffdec;
 }
 
+.home-page--night .nav-link:hover {
+  background: rgba(165, 180, 252, 0.14);
+  color: #fffdec;
+}
+
+.home-page--night .nav-mobile-docs {
+  background: #1c274c;
+  border-color: #2c3859;
+  color: #fffdec;
+
+  &:hover {
+    border-color: var(--ai-primary);
+    color: var(--ai-primary);
+  }
+}
+
 // ============================================
 // 3. 顶栏导航 (Navbar)
 // ============================================
@@ -165,7 +199,11 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   place-items: center;
   box-shadow: 0 3px 0 0 var(--ai-outline);
 
-  svg { width: 22px; height: 22px; color: #fff; }
+  svg {
+    width: 22px;
+    height: 22px;
+    color: #fff;
+  }
 }
 
 .nav-links {
@@ -194,7 +232,7 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
     left: 8px;
     width: 14px;
     height: 14px;
-    background: url('/src/assets/select-cursor.svg') no-repeat center;
+    background: url("/src/assets/select-cursor.svg") no-repeat center;
     background-size: contain;
     opacity: 0;
     transform: translateX(-8px);
@@ -412,7 +450,9 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   border: 2px solid var(--ai-outline);
   box-shadow: 0 2px 0 0 var(--ai-btn-shadow);
   transform: translateX(var(--home-switch-x));
-  transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1), background 320ms ease;
+  transition:
+    transform 320ms cubic-bezier(0.23, 1, 0.32, 1),
+    background 320ms ease;
 }
 
 .nav-daynight--on .nav-daynight__knob {
@@ -433,7 +473,35 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   }
 }
 
-.nav-spacer { flex: 1; }
+.nav-spacer {
+  flex: 1;
+}
+
+.nav-mobile-docs {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ai-text);
+  text-decoration: none;
+  white-space: nowrap;
+  background: #fffef0;
+  border: 2px solid var(--ai-border);
+  border-radius: 999px;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background 0.2s ease;
+
+  &:hover {
+    border-color: var(--ai-primary);
+    color: var(--ai-primary-active);
+  }
+}
 
 @media (max-width: 900px) {
   .nav {
@@ -442,6 +510,43 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   }
   .nav-links {
     display: none;
+  }
+  .nav-mobile-docs {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 600px) {
+  .nav {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .brand {
+    gap: 6px;
+    font-size: 15px;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+  .nav-clock {
+    display: none;
+  }
+  .nav-daynight {
+    margin-right: 0;
+  }
+  .nav-mobile-docs {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .btn-ai-sm {
+    padding: 7px 12px;
+    font-size: 12px;
   }
 }
 </style>
