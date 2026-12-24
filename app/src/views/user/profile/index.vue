@@ -31,10 +31,6 @@
           @pointermove="handleStagePointer"
           @pointerleave="resetStagePointer"
         >
-          <!-- 当前场景的模糊铺底，填满竖版视频两侧 -->
-          <Transition name="scene-fade">
-            <img :key="sceneAsset" class="stage__ambient" :src="`${sceneAsset}.jpg`" alt="" />
-          </Transition>
           <span class="stage__corner tl"></span>
           <span class="stage__corner tr"></span>
           <span class="stage__corner bl"></span>
@@ -91,27 +87,19 @@
             </el-tooltip>
           </div>
 
+          <Transition name="scene-fade">
+            <component
+              :is="personaGender === 'male' ? MorningFishing : GroveScene"
+              v-if="!loading"
+              :key="personaGender"
+              ref="portrait"
+              :period="activeScene"
+              v-bind="personaGender === 'male' ? {} : { persona: personaGender }"
+            />
+          </Transition>
           <div class="stage__scene">
-            <!-- 与视频等大的定位框：星光按视频尺寸定位，又不会被视频的裁切框裁掉 -->
             <div ref="viewportRef" class="stage__viewport">
-              <div class="stage__frame">
-                <!-- 首帧图作 poster，视频缺失或加载前显示首帧 -->
-                <Transition name="scene-wipe">
-                  <video
-                    :key="sceneAsset"
-                    class="stage__video"
-                    :src="`${sceneAsset}.mp4`"
-                    :poster="`${sceneAsset}.jpg`"
-                    autoplay
-                    muted
-                    loop
-                    playsinline
-                    preload="auto"
-                  ></video>
-                </Transition>
-              </div>
-
-              <!-- 四颗星光像卫星一样绕着视频运行：悬停暂停，点击展开对应标签，再点标签碎裂消散 -->
+              <!-- 四颗星光像卫星一样绕着人物运行：悬停暂停，点击展开对应标签，再点标签碎裂消散 -->
               <div
                 v-for="(item, i) in heroMeta"
                 :key="item.slot"
@@ -463,7 +451,16 @@
 
 <script setup lang="ts">
 import { message } from "@/utils/feedback";
-import { ref, reactive, computed, onMounted, onActivated, onDeactivated, watch } from "vue";
+import {
+  defineAsyncComponent,
+  ref,
+  reactive,
+  computed,
+  onMounted,
+  onActivated,
+  onDeactivated,
+  watch,
+} from "vue";
 import {
   useElementSize,
   useMediaQuery,
@@ -487,7 +484,7 @@ import type { UserProfileForm, UserPasswordForm, UserAbilities } from "@/types/a
 defineOptions({ name: "Profile" });
 
 const userStore = useUserStore();
-const loading = ref(false);
+const loading = ref(true);
 const saving = ref(false);
 const active = ref<string>("info");
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -682,21 +679,21 @@ type PersonaGender = "male" | "female" | "private";
 const SCENE_COPY: Record<PersonaGender, Record<SceneKey, string>> = {
   male: {
     morning: "清晨的栈桥很安静，适合等第一条鱼上钩。",
-    day: "阳光正好，带上捕虫网去草地转一圈。",
-    dusk: "夕阳落进海里，顺手捡了只海螺。",
-    night: "篝火噼啪作响，提着灯数今晚的流星。",
+    day: "阳光照在海面上，鱼群正从小船旁游过。",
+    dusk: "夕阳落进海里，浮漂旁泛起一圈圈金光。",
+    night: "月光落在栈桥上，等一条夜游的鱼。",
   },
   female: {
     morning: "花园里的露水还没干，先把花浇一遍。",
-    day: "广场上彩旗飘飘，手里的气球总想飞走。",
-    dusk: "趁灯塔刚亮，把今天的落日拍下来。",
-    night: "山顶的风很轻，望远镜里全是星星。",
+    day: "阳光穿过玫瑰花架，花苞正在等一场小雨。",
+    dusk: "晚霞映红了花园，给小玫瑰浇点水吧。",
+    night: "萤火虫绕着花架飞，月光落在玫瑰上。",
   },
   private: {
-    morning: "菜园的胡萝卜熟了，先拔一根最大的。",
+    morning: "溪边还带着晨露，树下冒出了小蘑菇。",
     day: "沿着小溪走进森林，篮子里装满了蘑菇。",
-    dusk: "麦田染成金色，手里的风车跟着远处的一起转。",
-    night: "祭典的灯笼都亮了，点一支仙女棒。",
+    dusk: "趁着林间最后一缕阳光，再采一朵蘑菇。",
+    night: "沿着萤火虫照亮的小路，去溪边找蘑菇。",
   },
 };
 
@@ -705,6 +702,9 @@ const personaGender = computed<PersonaGender>(() => {
   if (Number(form.gender) === 2) return "female";
   return "private";
 });
+const MorningFishing = defineAsyncComponent(() => import("./MorningFishing.vue"));
+const GroveScene = defineAsyncComponent(() => import("./GroveScene.vue"));
+const portrait = ref<InstanceType<typeof MorningFishing | typeof GroveScene>>();
 const sceneAsset = computed(() => `/persona/${personaGender.value}-${activeScene.value}`);
 
 /** 圆环上的指示钮角度：累加而不是直接取目标值，保证每次都走最短弧 */
@@ -770,8 +770,8 @@ const reducedMotion = usePreferredReducedMotion();
 let pointerFrame = 0;
 
 /**
- * 四颗星光像卫星一样绕视频运行。
- * 每条轨道是一个斜放的椭圆，绕到后半圈时从视频背后穿过；
+ * 四颗星光像卫星一样绕场景运行。
+ * 每条轨道是一个斜放的椭圆，绕到后半圈时变小、变暗。
  * 椭圆的半径、倾角和高度各自按不同周期缓慢摆动，所以轨迹不会重复。
  */
 const SATELLITES = [
@@ -806,20 +806,32 @@ function placeSatellite(index: number, slot: string) {
   const alongX = radiusX * Math.cos(angle);
   const alongY = radiusY * Math.sin(angle);
   const x = alongX * Math.cos(tilt) - alongY * Math.sin(tilt);
-  const y = Math.min(
+  const orbitY = Math.min(
     Math.max(centerY + alongX * Math.sin(tilt) + alongY * Math.cos(tilt), SATELLITE_TOP),
     height * SATELLITE_BOTTOM_RATIO
   );
-  // 0 在视频正后方，1 在正前方
+  // 星光在画面上部活动，留出下方的互动区域。
+  const y = orbitY * 0.5 + height * 0.05;
+  // 0 在人物正后方，1 在正前方
   const nearness = (Math.sin(angle) + 1) / 2;
 
   el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
-  // 后半圈压到视频下面，两侧模糊区里仍然看得见
+  // 打开标签时始终置顶。
   el.style.zIndex = nearness >= 0.5 || openHuds[slot] ? "5" : "-1";
   const body = el.querySelector<HTMLElement>(".hud__star-body");
   if (body) {
     body.style.scale = (0.7 + 0.3 * nearness).toFixed(3);
-    body.style.opacity = (0.5 + 0.5 * nearness).toFixed(3);
+    // 星光经过脸部时逐渐淡出。
+    let opacity = 0.5 + 0.5 * nearness;
+    if (!satellitePaused[index] && reducedMotion.value !== "reduce") {
+      const scale = Math.min(height / 1280, width / 740);
+      const distance = Math.hypot(
+        x / (208 * scale),
+        (y - height / 2 + 173 * scale) / (198 * scale)
+      );
+      opacity *= Math.min(1, Math.max(0.06, (distance - 0.75) * 3));
+    }
+    body.style.opacity = opacity.toFixed(3);
   }
 }
 
@@ -875,6 +887,7 @@ function closeHud(slot: string, index: number) {
 }
 
 function applyParallax(x: number, y: number) {
+  portrait.value?.lookAt(x, y);
   hudRefs.value.forEach((el, i) => {
     el.style.translate = `${(x * HUD_DEPTH[i]).toFixed(1)}px ${(y * HUD_DEPTH[i]).toFixed(1)}px`;
   });
@@ -1361,17 +1374,6 @@ onMounted(loadProfile);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
   isolation: isolate;
 }
-.stage__ambient {
-  position: absolute;
-  top: -8%;
-  left: -8%;
-  width: 116%;
-  height: 116%;
-  object-fit: cover;
-  filter: blur(26px) saturate(1.15);
-  opacity: 0.82;
-  pointer-events: none;
-}
 .stage__scene {
   position: relative;
   z-index: 1;
@@ -1379,28 +1381,14 @@ onMounted(loadProfile);
   flex: 1;
   justify-content: center;
   min-height: 0;
+  pointer-events: none;
 }
-/* 竖版视频保持原比例、撑满舞台高度，宽度由 9:16 推出 */
+/* 星光的轨道以竖版构图为准 */
 .stage__viewport {
   position: relative;
   height: 100%;
   max-width: 100%;
   aspect-ratio: 9 / 16;
-}
-.stage__frame {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: 0 0 44px rgba(23, 50, 45, 0.28);
-}
-.stage__video {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 /* 新场景插在旧场景之后、叠在上面淡入；旧场景保持不透明直到被移除 */
 .scene-fade-enter-active {
@@ -1411,19 +1399,6 @@ onMounted(loadProfile);
 }
 .scene-fade-enter-from {
   opacity: 0;
-}
-/* 视频换场：新画面从右上角（圆环所在方向）圆形展开 */
-.scene-wipe-enter-active {
-  transition: clip-path 0.7s var(--ease-in-out);
-}
-.scene-wipe-leave-active {
-  transition: opacity 0.7s;
-}
-.scene-wipe-enter-from {
-  clip-path: circle(0% at 100% 0%);
-}
-.scene-wipe-enter-to {
-  clip-path: circle(150% at 100% 0%);
 }
 /* 副标题随场景切换 */
 .copy-fade-enter-active,
@@ -1597,16 +1572,17 @@ onMounted(loadProfile);
   border-top: 0;
   border-bottom-right-radius: 6px;
 }
-/* 档案标签：平时是绕着视频运行的星光，点击后从星光处展开成卡片 */
+/* 档案标签：平时是绕着人物运行的星光，点击后从星光处展开成卡片 */
 .hud {
   position: absolute;
-  /* 以视频顶边中点为原点，轨道位置由脚本写 transform */
+  /* 以场景顶边中点为原点，轨道位置由脚本写 transform */
   top: 0;
   left: 50%;
   z-index: 5;
   width: 34px;
   height: 34px;
   margin: -17px 0 0 -17px;
+  pointer-events: auto;
   /* 指针视差由脚本直接写 translate，这里只负责缓动 */
   transition: translate 0.5s var(--ease-out);
   will-change: transform;
@@ -1860,22 +1836,26 @@ onMounted(loadProfile);
   --knob: 6px;
   position: absolute;
   right: 22px;
-  bottom: 22px;
+  bottom: 12px;
   left: 22px;
   z-index: 6;
   display: flex;
-  flex-wrap: wrap;
-  row-gap: 6px;
-  justify-content: center;
-  /* 左侧多留一个凸点的宽度，抵消拼图块的负边距 */
-  padding: 10px 14px 10px calc(14px + var(--knob) + 1px);
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  max-height: 46px;
+  padding: 5px 8px 5px 15px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: rgba(23, 50, 45, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 16px;
-  background: rgba(23, 50, 45, 0.45);
   box-shadow:
     0 12px 26px rgba(23, 50, 45, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(14px) saturate(140%);
+}
+.dock__piece {
+  flex-shrink: 0;
 }
 .dock-enter-active {
   transition: opacity 0.2s ease;
@@ -2173,16 +2153,6 @@ onMounted(loadProfile);
   .scene-dial__orbit {
     transition: none;
   }
-  .scene-wipe-enter-active {
-    transition: opacity 0.2s ease;
-  }
-  .scene-wipe-enter-from {
-    clip-path: none;
-    opacity: 0;
-  }
-  .scene-wipe-enter-to {
-    clip-path: none;
-  }
 }
 @keyframes hud-fade {
   from {
@@ -2204,6 +2174,12 @@ onMounted(loadProfile);
   }
 }
 @media (max-width: 768px) {
+  .scene-dial {
+    top: 16px;
+    right: 14px;
+    transform: scale(0.8);
+    transform-origin: top right;
+  }
   .profile-hero,
   .profile-panel {
     padding: 20px;
