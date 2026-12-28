@@ -45,6 +45,20 @@ export const constantRoutes: RouteRecordRaw[] = [
     meta: { hidden: true, public: true },
   },
 
+  // 公开数据统计中心页（匿名可访问，不需要 Layout 包裹）
+  {
+    path: "/stats",
+    name: "PublicStats",
+    component: () => import("@/views/stats/index.vue"),
+    meta: { hidden: true, public: true },
+  },
+  {
+    path: "/stats/:board([a-z0-9-]+)",
+    name: "PublicStatsBoard",
+    component: () => import("@/views/stats/index.vue"),
+    meta: { hidden: true, public: true },
+  },
+
   {
     path: "/:pathMatch(.*)*",
     name: "PathCatchAll",

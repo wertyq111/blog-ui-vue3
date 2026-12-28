@@ -37,6 +37,10 @@
         <span class="nav-link-finger"></span>
         <span class="nav-link-text">开发文档</span>
       </router-link>
+      <router-link class="nav-link" to="/stats">
+        <span class="nav-link-finger"></span>
+        <span class="nav-link-text">数据统计</span>
+      </router-link>
     </div>
     <div class="nav-spacer"></div>
 
@@ -85,8 +89,11 @@
       </span>
     </button>
 
-    <!-- 移动端（≤900px 隐藏 .nav-links 时）顶栏保留紧凑文档入口 -->
-    <router-link class="nav-mobile-docs" to="/docs" aria-label="开发文档">文档</router-link>
+    <!-- 移动端（≤900px 隐藏 .nav-links 时）顶栏保留紧凑文档与统计入口 -->
+    <div class="nav-mobile-links">
+      <router-link class="nav-mobile-docs" to="/docs" aria-label="开发文档">文档</router-link>
+      <router-link class="nav-mobile-docs" to="/stats" aria-label="数据统计">统计</router-link>
+    </div>
 
     <router-link v-if="!loggedIn" class="btn-ai btn-ai-sm btn-ai-primary" to="/login">
       <span class="btn-ai-finger"></span>
@@ -477,8 +484,15 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   flex: 1;
 }
 
-.nav-mobile-docs {
+.nav-mobile-links {
   display: none;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.nav-mobile-docs {
+  display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -511,7 +525,7 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   .nav-links {
     display: none;
   }
-  .nav-mobile-docs {
+  .nav-mobile-links {
     display: inline-flex;
   }
 }
@@ -519,7 +533,7 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
 @media (max-width: 600px) {
   .nav {
     padding: 10px 12px;
-    gap: 8px;
+    gap: 6px;
   }
   .brand {
     gap: 6px;
@@ -540,13 +554,22 @@ const emit = defineEmits<{ "toggle-day-night": [] }>();
   .nav-daynight {
     margin-right: 0;
   }
+  .nav-mobile-links {
+    gap: 4px;
+  }
   .nav-mobile-docs {
-    padding: 6px 10px;
+    padding: 5px 9px;
     font-size: 12px;
   }
   .btn-ai-sm {
-    padding: 7px 12px;
+    padding: 7px 11px;
     font-size: 12px;
+  }
+}
+
+@media (max-width: 460px) {
+  .brand-text {
+    display: none;
   }
 }
 </style>

@@ -49,6 +49,10 @@
             <span class="docs-nav__link-finger"></span>
             <span class="docs-nav__link-text">开发文档</span>
           </router-link>
+          <router-link class="docs-nav__link" to="/stats">
+            <span class="docs-nav__link-finger"></span>
+            <span class="docs-nav__link-text">数据统计</span>
+          </router-link>
         </nav>
       </div>
 
@@ -117,6 +121,10 @@
             </span>
           </span>
         </button>
+
+        <router-link class="docs-nav__mobile-stats" to="/stats" aria-label="数据统计">
+          统计
+        </router-link>
 
         <router-link v-if="!loggedIn" class="docs-nav__cta" to="/login">
           <span class="docs-nav__cta-full">办理登岛 ✈️</span>
@@ -400,6 +408,32 @@ const emit = defineEmits<{
   display: none;
 }
 
+.docs-nav__mobile-stats {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ai-text);
+  text-decoration: none;
+  white-space: nowrap;
+  background: var(--docs-chip-bg);
+  border: 2px solid var(--ai-border);
+  border-radius: 999px;
+  flex-shrink: 0;
+  transition:
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background 0.2s ease;
+
+  &:hover {
+    border-color: var(--ai-primary);
+    color: var(--ai-primary-active);
+  }
+}
+
 .docs-nav__drawer-btn {
   display: none;
   align-items: center;
@@ -472,6 +506,10 @@ const emit = defineEmits<{
   }
 
   .docs-nav__drawer-btn--sidebar {
+    display: inline-flex;
+  }
+
+  .docs-nav__mobile-stats {
     display: inline-flex;
   }
 
