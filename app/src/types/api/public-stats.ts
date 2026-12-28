@@ -26,21 +26,27 @@ export interface PublicStatsBoardsData {
 
 export interface PublicStatsSeriesItem {
   date: string;
-  cn_total_count: number;
+  cn_manual_count: number;
   cn_api_count: number;
-  en_total_count: number;
-  cn_api_ratio: number;
+  cn_sunsirs_count: number;
+  en_count: number;
 }
 
 export interface PublicStatsSummary {
   days: number;
-  cn_total_sum: number;
+  total_sum: number;
+  cn_manual_sum: number;
   cn_api_sum: number;
-  en_total_sum: number;
+  cn_sunsirs_sum: number;
+  en_sum: number;
+  cn_manual_ratio: number;
   cn_api_ratio: number;
-  daily_avg_cn_total: number;
+  cn_sunsirs_ratio: number;
+  en_ratio: number;
+  daily_avg_cn_manual: number;
   daily_avg_cn_api: number;
-  daily_avg_en_total: number;
+  daily_avg_cn_sunsirs: number;
+  daily_avg_en: number;
   latest_day: PublicStatsSeriesItem;
 }
 

@@ -1,4 +1,4 @@
-<!-- 公开数据统计：三曲线趋势图卡片 -->
+<!-- 公开数据统计：四曲线趋势图卡片 -->
 <template>
   <section class="stats-chart-card">
     <div class="stats-chart-card__head">
@@ -10,7 +10,7 @@
           <template v-if="startDate && endDate">
             统计区间：{{ startDate }} ~ {{ endDate }} · 点击图例可显隐对应曲线
           </template>
-          <template v-else>点击上方图例可显隐对应曲线，悬浮查看每日中英文明细与占比</template>
+          <template v-else>点击上方图例可显隐对应曲线，悬浮查看每日四项来源明细与当日合计</template>
         </p>
       </div>
       <div v-if="updatedAt && !loading && !errorMessage" class="stats-chart-card__updated">
@@ -71,9 +71,10 @@ const emit = defineEmits<{
   retry: [];
 }>();
 
-const CN_TOTAL_SERIES_NAME = "中文总量";
-const CN_API_SERIES_NAME = "中文 API 量";
-const EN_TOTAL_SERIES_NAME = "英文总量";
+const CN_MANUAL_SERIES_NAME = "中文人工";
+const CN_API_SERIES_NAME = "中文 API";
+const CN_SUNSIRS_SERIES_NAME = "中文生意社";
+const EN_SERIES_NAME = "英文";
 
 function buildTickSet(length: number): Set<number> {
   const indices = new Set<number>();
@@ -103,15 +104,18 @@ const chartOptions = computed(() => {
 
   const palette = night
     ? {
-        cnTotalLine: "#5ce1d6",
-        cnTotalAreaTop: "rgba(92, 225, 214, 0.26)",
-        cnTotalAreaBottom: "rgba(92, 225, 214, 0.02)",
+        cnManualLine: "#8fe36d",
+        cnManualAreaTop: "rgba(143, 227, 109, 0.24)",
+        cnManualAreaBottom: "rgba(143, 227, 109, 0.02)",
         cnApiLine: "#fbbf67",
         cnApiAreaTop: "rgba(251, 191, 103, 0.24)",
         cnApiAreaBottom: "rgba(251, 191, 103, 0.02)",
-        enTotalLine: "#93c5fd",
-        enTotalAreaTop: "rgba(147, 197, 253, 0.24)",
-        enTotalAreaBottom: "rgba(147, 197, 253, 0.02)",
+        cnSunsirsLine: "#5ce1d6",
+        cnSunsirsAreaTop: "rgba(92, 225, 214, 0.26)",
+        cnSunsirsAreaBottom: "rgba(92, 225, 214, 0.02)",
+        enLine: "#93c5fd",
+        enAreaTop: "rgba(147, 197, 253, 0.24)",
+        enAreaBottom: "rgba(147, 197, 253, 0.02)",
         axisLabel: "#a9b3d8",
         splitLine: "rgba(165, 180, 252, 0.14)",
         axisPointer: "rgba(165, 180, 252, 0.45)",
@@ -123,15 +127,18 @@ const chartOptions = computed(() => {
         pointFill: "#182342",
       }
     : {
-        cnTotalLine: "#19c8b9",
-        cnTotalAreaTop: "rgba(25, 200, 185, 0.28)",
-        cnTotalAreaBottom: "rgba(25, 200, 185, 0.02)",
+        cnManualLine: "#5da62a",
+        cnManualAreaTop: "rgba(93, 166, 42, 0.24)",
+        cnManualAreaBottom: "rgba(93, 166, 42, 0.02)",
         cnApiLine: "#f08c4b",
         cnApiAreaTop: "rgba(240, 140, 75, 0.24)",
         cnApiAreaBottom: "rgba(240, 140, 75, 0.02)",
-        enTotalLine: "#4a8af4",
-        enTotalAreaTop: "rgba(74, 138, 244, 0.24)",
-        enTotalAreaBottom: "rgba(74, 138, 244, 0.02)",
+        cnSunsirsLine: "#19c8b9",
+        cnSunsirsAreaTop: "rgba(25, 200, 185, 0.26)",
+        cnSunsirsAreaBottom: "rgba(25, 200, 185, 0.02)",
+        enLine: "#4a8af4",
+        enAreaTop: "rgba(74, 138, 244, 0.24)",
+        enAreaBottom: "rgba(74, 138, 244, 0.02)",
         axisLabel: "#8c7a62",
         splitLine: "#ece6d8",
         axisPointer: "rgba(121, 79, 39, 0.28)",
@@ -147,20 +154,20 @@ const chartOptions = computed(() => {
   // 严禁在此使用未注册的 title / graphic / markPoint 组件（lessons l28）。
   return {
     animationDuration: 420,
-    grid: { left: 16, right: 20, top: 52, bottom: 28, containLabel: true },
+    grid: { left: 16, right: 20, top: 56, bottom: 28, containLabel: true },
     legend: {
       top: 4,
       right: 6,
       icon: "roundRect",
       itemWidth: 14,
       itemHeight: 8,
-      itemGap: 18,
+      itemGap: 16,
       textStyle: {
         color: palette.legendText,
         fontSize: 12,
         fontWeight: 700,
       },
-      data: [CN_TOTAL_SERIES_NAME, CN_API_SERIES_NAME, EN_TOTAL_SERIES_NAME],
+      data: [CN_MANUAL_SERIES_NAME, CN_API_SERIES_NAME, CN_SUNSIRS_SERIES_NAME, EN_SERIES_NAME],
     },
     tooltip: {
       trigger: "axis",
@@ -190,28 +197,30 @@ const chartOptions = computed(() => {
           return "";
         }
 
-        const cnRatio =
-          row.cn_total_count > 0
-            ? ((row.cn_api_count / row.cn_total_count) * 100).toFixed(2)
-            : Number(row.cn_api_ratio ?? 0).toFixed(2);
+        const dailyTotal =
+          row.cn_manual_count + row.cn_api_count + row.cn_sunsirs_count + row.en_count;
 
         return [
           `<div style="font-weight:800;margin-bottom:6px;font-size:13px;">${row.date}</div>`,
           `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:4px;">`,
-          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.cnTotalLine};display:inline-block;"></span>${CN_TOTAL_SERIES_NAME}</span>`,
-          `<b>${row.cn_total_count.toLocaleString()}</b>`,
+          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.cnManualLine};display:inline-block;"></span>${CN_MANUAL_SERIES_NAME}</span>`,
+          `<b>${row.cn_manual_count.toLocaleString()}</b>`,
           `</div>`,
           `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:4px;">`,
           `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.cnApiLine};display:inline-block;"></span>${CN_API_SERIES_NAME}</span>`,
           `<b>${row.cn_api_count.toLocaleString()}</b>`,
           `</div>`,
+          `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:4px;">`,
+          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.cnSunsirsLine};display:inline-block;"></span>${CN_SUNSIRS_SERIES_NAME}</span>`,
+          `<b>${row.cn_sunsirs_count.toLocaleString()}</b>`,
+          `</div>`,
           `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:6px;">`,
-          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.enTotalLine};display:inline-block;"></span>${EN_TOTAL_SERIES_NAME}</span>`,
-          `<b>${row.en_total_count.toLocaleString()}</b>`,
+          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.enLine};display:inline-block;"></span>${EN_SERIES_NAME}</span>`,
+          `<b>${row.en_count.toLocaleString()}</b>`,
           `</div>`,
           `<div style="padding-top:6px;border-top:1px dashed ${palette.tooltipBorder};display:flex;align-items:center;justify-content:space-between;gap:18px;color:${palette.tooltipSub};">`,
-          `<span>当日中文 API 占比</span>`,
-          `<b style="color:${palette.tooltipText};">${cnRatio}%</b>`,
+          `<span>当日合计</span>`,
+          `<b style="color:${palette.tooltipText};">${dailyTotal.toLocaleString()}</b>`,
           `</div>`,
         ].join("");
       },
@@ -251,18 +260,18 @@ const chartOptions = computed(() => {
     },
     series: [
       {
-        name: CN_TOTAL_SERIES_NAME,
+        name: CN_MANUAL_SERIES_NAME,
         type: "line",
         smooth: 0.35,
         showSymbol: rows.length <= 7,
         symbol: "circle",
         symbolSize: 6,
         lineStyle: {
-          color: palette.cnTotalLine,
+          color: palette.cnManualLine,
           width: 2.8,
         },
         itemStyle: {
-          color: palette.cnTotalLine,
+          color: palette.cnManualLine,
           borderColor: palette.pointFill,
           borderWidth: 2,
         },
@@ -274,13 +283,13 @@ const chartOptions = computed(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: palette.cnTotalAreaTop },
-              { offset: 1, color: palette.cnTotalAreaBottom },
+              { offset: 0, color: palette.cnManualAreaTop },
+              { offset: 1, color: palette.cnManualAreaBottom },
             ],
           },
         },
         emphasis: { focus: "series" },
-        data: rows.map((item) => item.cn_total_count),
+        data: rows.map((item) => item.cn_manual_count),
       },
       {
         name: CN_API_SERIES_NAME,
@@ -315,18 +324,18 @@ const chartOptions = computed(() => {
         data: rows.map((item) => item.cn_api_count),
       },
       {
-        name: EN_TOTAL_SERIES_NAME,
+        name: CN_SUNSIRS_SERIES_NAME,
         type: "line",
         smooth: 0.35,
         showSymbol: rows.length <= 7,
         symbol: "circle",
         symbolSize: 6,
         lineStyle: {
-          color: palette.enTotalLine,
+          color: palette.cnSunsirsLine,
           width: 2.8,
         },
         itemStyle: {
-          color: palette.enTotalLine,
+          color: palette.cnSunsirsLine,
           borderColor: palette.pointFill,
           borderWidth: 2,
         },
@@ -338,13 +347,45 @@ const chartOptions = computed(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: palette.enTotalAreaTop },
-              { offset: 1, color: palette.enTotalAreaBottom },
+              { offset: 0, color: palette.cnSunsirsAreaTop },
+              { offset: 1, color: palette.cnSunsirsAreaBottom },
             ],
           },
         },
         emphasis: { focus: "series" },
-        data: rows.map((item) => item.en_total_count),
+        data: rows.map((item) => item.cn_sunsirs_count),
+      },
+      {
+        name: EN_SERIES_NAME,
+        type: "line",
+        smooth: 0.35,
+        showSymbol: rows.length <= 7,
+        symbol: "circle",
+        symbolSize: 6,
+        lineStyle: {
+          color: palette.enLine,
+          width: 2.8,
+        },
+        itemStyle: {
+          color: palette.enLine,
+          borderColor: palette.pointFill,
+          borderWidth: 2,
+        },
+        areaStyle: {
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: palette.enAreaTop },
+              { offset: 1, color: palette.enAreaBottom },
+            ],
+          },
+        },
+        emphasis: { focus: "series" },
+        data: rows.map((item) => item.en_count),
       },
     ],
   };
