@@ -9,9 +9,10 @@ export interface PublicStatsStatusOption {
 
 export interface PublicStatsBoardMeta {
   key: string;
+  group_key: string;
+  group_title: string;
   title: string;
   subtitle: string;
-  category: string;
   default_days: PublicStatsDays;
   supported_days: PublicStatsDays[];
   default_status: PublicStatsStatus;
@@ -45,6 +46,8 @@ export interface PublicStatsSummary {
 
 export interface PublicStatsBoardData {
   board: string;
+  group_key: string;
+  group_title: string;
   title: string;
   subtitle: string;
   days: PublicStatsDays;

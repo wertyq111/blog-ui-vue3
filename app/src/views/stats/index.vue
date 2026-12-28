@@ -49,27 +49,51 @@
           </button>
         </div>
 
-        <!-- 动态多板块胶囊切换栏（基于 /api/public/stats/boards 驱动） -->
-        <div class="stats-boards" role="tablist" aria-label="统计板块切换">
-          <template v-if="boardsLoading && !boards.length">
-            <div class="stats-boards__skeleton"></div>
-          </template>
-          <template v-else>
-            <button
-              v-for="item in boards"
-              :key="item.key"
-              type="button"
-              role="tab"
-              class="stats-board-tab"
-              :class="{ 'stats-board-tab--active': item.key === activeBoardKey && !boardNotFound }"
-              :aria-selected="item.key === activeBoardKey && !boardNotFound"
-              @click="handleSelectBoard(item.key)"
-            >
-              <span class="stats-board-tab__dot" aria-hidden="true"></span>
-              <span class="stats-board-tab__name">{{ item.title }}</span>
-              <span v-if="item.category" class="stats-board-tab__tag">{{ item.category }}</span>
-            </button>
-          </template>
+        <!-- 两级动态切换栏：一级板块 + 二级统计子项（基于 /api/public/stats/boards 驱动） -->
+        <div class="stats-hierarchy">
+          <div class="stats-hierarchy__row">
+            <span class="stats-hierarchy__label">统计板块</span>
+            <div class="stats-boards" role="tablist" aria-label="一级统计板块切换">
+              <template v-if="boardsLoading && !boardGroups.length">
+                <div class="stats-boards__skeleton"></div>
+              </template>
+              <template v-else>
+                <button
+                  v-for="group in boardGroups"
+                  :key="group.key"
+                  type="button"
+                  role="tab"
+                  class="stats-board-tab"
+                  :class="{
+                    'stats-board-tab--active': group.key === activeGroupKey && !boardNotFound,
+                  }"
+                  :aria-selected="group.key === activeGroupKey && !boardNotFound"
+                  @click="handleSelectGroup(group.key)"
+                >
+                  <span class="stats-board-tab__dot" aria-hidden="true"></span>
+                  <span class="stats-board-tab__name">{{ group.title }}</span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <div v-if="activeGroupBoards.length" class="stats-hierarchy__row">
+            <span class="stats-hierarchy__label">统计子项</span>
+            <div class="stats-sub-bar" role="tablist" aria-label="二级统计子项切换">
+              <button
+                v-for="item in activeGroupBoards"
+                :key="item.key"
+                type="button"
+                role="tab"
+                class="stats-sub-tab"
+                :class="{ 'stats-sub-tab--active': item.key === activeBoardKey && !boardNotFound }"
+                :aria-selected="item.key === activeBoardKey && !boardNotFound"
+                @click="handleSelectBoard(item.key)"
+              >
+                {{ item.title }}
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -217,8 +241,9 @@
           </template>
         </section>
 
-        <!-- 双曲线趋势图 -->
+        <!-- 三曲线趋势图 -->
         <StatsTrendChart
+          :chart-title="chartTitle"
           :series="boardData?.series ?? []"
           :start-date="boardData?.start_date ?? ''"
           :end-date="boardData?.end_date ?? ''"
@@ -288,6 +313,12 @@ const boardNotFound = ref(false);
 let statsRequestSeq = 0;
 const initialDocumentTitle = document.title;
 
+interface StatsBoardGroup {
+  key: string;
+  title: string;
+  boards: PublicStatsBoardMeta[];
+}
+
 const routeBoardKey = computed<string>(() => {
   const raw = route.params.board;
   return typeof raw === "string" ? raw.trim() : "";
@@ -301,9 +332,52 @@ const activeBoardMeta = computed<PublicStatsBoardMeta | null>(() => {
   return boards.value.find((item) => item.key === activeBoardKey.value) ?? null;
 });
 
+const boardGroups = computed<StatsBoardGroup[]>(() => {
+  const map = new Map<string, StatsBoardGroup>();
+  for (const item of boards.value) {
+    const groupKey = item.group_key || item.key;
+    const groupTitle = item.group_title || item.title;
+    const existing = map.get(groupKey);
+    if (existing) {
+      existing.boards.push(item);
+    } else {
+      map.set(groupKey, {
+        key: groupKey,
+        title: groupTitle,
+        boards: [item],
+      });
+    }
+  }
+  return Array.from(map.values());
+});
+
+const activeGroupKey = computed<string>(() => {
+  if (activeBoardMeta.value) {
+    return activeBoardMeta.value.group_key || activeBoardMeta.value.key;
+  }
+  return boardGroups.value[0]?.key || "";
+});
+
+const activeGroupBoards = computed<PublicStatsBoardMeta[]>(() => {
+  const group = boardGroups.value.find((item) => item.key === activeGroupKey.value);
+  return group ? group.boards : [];
+});
+
 const defaultBoardTitle = computed<string>(() => {
   const found = boards.value.find((item) => item.key === defaultBoardKey.value);
-  return found?.title || "化工头条";
+  if (!found) {
+    return "化工头条 · 每日资讯量统计";
+  }
+  return found.group_title ? `${found.group_title} · ${found.title}` : found.title;
+});
+
+const chartTitle = computed<string>(() => {
+  const groupTitle = activeBoardMeta.value?.group_title || boardData.value?.group_title || "";
+  const itemTitle = activeBoardMeta.value?.title || boardData.value?.title || "";
+  if (groupTitle && itemTitle) {
+    return `${groupTitle}${itemTitle}`;
+  }
+  return itemTitle || "化工头条每日资讯量统计";
 });
 
 const availableDays = computed<PublicStatsDays[]>(() => {
@@ -327,8 +401,15 @@ function updateDocumentTitle(): void {
     document.title = "统计板块不存在 · 数据统计";
     return;
   }
+  const groupTitle = activeBoardMeta.value?.group_title || boardData.value?.group_title;
   const boardTitle = activeBoardMeta.value?.title || boardData.value?.title;
-  document.title = boardTitle ? `${boardTitle} · 数据统计` : "数据统计";
+  if (groupTitle && boardTitle) {
+    document.title = `${groupTitle} · ${boardTitle} · 数据统计`;
+  } else if (boardTitle) {
+    document.title = `${boardTitle} · 数据统计`;
+  } else {
+    document.title = "数据统计";
+  }
 }
 
 async function fetchBoards(): Promise<void> {
@@ -399,6 +480,17 @@ async function fetchBoardStats(): Promise<void> {
       statsLoading.value = false;
       updateDocumentTitle();
     }
+  }
+}
+
+function handleSelectGroup(groupKey: string): void {
+  if (groupKey === activeGroupKey.value && !boardNotFound.value) {
+    return;
+  }
+  const group = boardGroups.value.find((item) => item.key === groupKey);
+  const firstBoard = group?.boards[0];
+  if (firstBoard) {
+    handleSelectBoard(firstBoard.key);
   }
 }
 
@@ -620,18 +712,38 @@ onUnmounted(() => {
   }
 }
 
-.stats-boards {
+.stats-hierarchy {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 12px;
   padding-top: 18px;
   margin-top: 18px;
   border-top: 2px dashed var(--ai-border);
 }
 
+.stats-hierarchy__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.stats-hierarchy__label {
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ai-text-2);
+}
+
+.stats-boards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .stats-boards__skeleton {
-  width: 180px;
+  width: 140px;
   height: 38px;
   background: var(--stats-surface-soft);
   border-radius: 999px;
@@ -641,7 +753,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 18px;
+  padding: 8px 18px;
   font-family: inherit;
   font-size: 14px;
   font-weight: 800;
@@ -682,13 +794,43 @@ onUnmounted(() => {
   border-radius: 50%;
 }
 
-.stats-board-tab__tag {
-  padding: 2px 8px;
-  font-size: 11px;
+.stats-sub-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  background: var(--stats-surface-soft);
+  border: 1.5px solid var(--ai-border);
+  border-radius: 999px;
+}
+
+.stats-sub-tab {
+  padding: 6px 16px;
+  font-family: inherit;
+  font-size: 13px;
   font-weight: 800;
   color: var(--ai-text-2);
-  background: var(--stats-surface);
+  cursor: pointer;
+  background: transparent;
+  border: 1.5px solid transparent;
   border-radius: 999px;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+
+  &:hover {
+    color: var(--ai-text);
+  }
+}
+
+.stats-sub-tab--active {
+  color: var(--ai-text);
+  background: var(--stats-surface);
+  border-color: var(--ai-primary);
+  box-shadow: 0 2px 6px rgba(61, 52, 40, 0.08);
 }
 
 .stats-controls {
@@ -933,7 +1075,8 @@ onUnmounted(() => {
     0 14px 32px rgba(4, 8, 22, 0.36);
 }
 
-.stats-page--night .stats-pill-btn--active {
+.stats-page--night .stats-pill-btn--active,
+.stats-page--night .stats-sub-tab--active {
   background: #223058;
   color: #fffdec;
   box-shadow: 0 2px 8px rgba(4, 8, 22, 0.35);

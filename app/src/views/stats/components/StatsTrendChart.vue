@@ -3,7 +3,9 @@
   <section class="stats-chart-card">
     <div class="stats-chart-card__head">
       <div class="stats-chart-card__title-group">
-        <h2 class="stats-chart-card__title">化工头条每日资讯量统计</h2>
+        <h2 class="stats-chart-card__title">
+          {{ chartTitle || "化工头条每日资讯量统计" }}
+        </h2>
         <p class="stats-chart-card__sub">
           <template v-if="startDate && endDate">
             统计区间：{{ startDate }} ~ {{ endDate }} · 点击图例可显隐对应曲线
@@ -55,6 +57,7 @@ import type { PublicStatsSeriesItem } from "@/types/api/public-stats";
 defineOptions({ name: "StatsTrendChart" });
 
 const props = defineProps<{
+  chartTitle?: string;
   series: PublicStatsSeriesItem[];
   startDate: string;
   endDate: string;
