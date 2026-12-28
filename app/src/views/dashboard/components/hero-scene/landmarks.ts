@@ -283,14 +283,19 @@ export function createIslandLandmarks(): IslandLandmarksHandle {
     billboard.add(planter, bush);
   }
 
-  // Dynamic Avatar Canvas Board
+  // Dynamic Avatar Canvas Board (logical 768x520 scaled to 512x346, no mipmap regen during animated avatar uploads)
+  const BB_W = 768;
+  const BB_H = 520;
   const bbCanvas = document.createElement("canvas");
-  bbCanvas.width = 768;
-  bbCanvas.height = 520;
+  bbCanvas.width = 512;
+  bbCanvas.height = 346;
   const bbCtx = bbCanvas.getContext("2d")!;
+  bbCtx.setTransform(bbCanvas.width / BB_W, 0, 0, bbCanvas.height / BB_H, 0, 0);
   const bbTex = new THREE.CanvasTexture(bbCanvas);
   bbTex.colorSpace = THREE.SRGBColorSpace;
-  bbTex.anisotropy = 4;
+  bbTex.generateMipmaps = false;
+  bbTex.minFilter = THREE.LinearFilter;
+  bbTex.magFilter = THREE.LinearFilter;
 
   const bbScreenMat = new THREE.MeshStandardMaterial({
     map: bbTex,
@@ -424,8 +429,8 @@ export function createIslandLandmarks(): IslandLandmarksHandle {
   }
 
   function drawBillboardCanvas(preset: WeatherPreset) {
-    const w = bbCanvas.width;
-    const h = bbCanvas.height;
+    const w = BB_W;
+    const h = BB_H;
     bbCtx.clearRect(0, 0, w, h);
 
     const bg = bbCtx.createLinearGradient(0, 0, w, h);
@@ -919,27 +924,44 @@ export function createIslandLandmarks(): IslandLandmarksHandle {
   chimneyLip.position.set(-0.46, 2.15, -0.22);
   docContent.add(chimney, chimneyLip);
 
-  const smokePool: PuffSmoke[] = [];
+  // Pre-allocated fixed smoke pool: zero Mesh/Material allocations during animation
+  const SMOKE_CAPACITY = 10;
   const smokeGeo = new THREE.SphereGeometry(0.12, 10, 8);
-  const smokeMat = new THREE.MeshBasicMaterial({
-    color: "#ffffff",
-    transparent: true,
-    opacity: 0.72,
-  });
+  const smokePool: Array<PuffSmoke & { active: boolean; mat: THREE.MeshBasicMaterial }> = [];
+  for (let i = 0; i < SMOKE_CAPACITY; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#ffffff",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const m = new THREE.Mesh(smokeGeo, mat);
+    m.visible = false;
+    docContent.add(m);
+    smokePool.push({ mesh: m, mat, life: 0, maxLife: 1.8, vy: 0.55, active: false });
+  }
+  let smokeCursor = 0;
   let smokeTimer = 0;
 
   function emitSmoke(burst = false) {
     const count = burst ? 5 : 1;
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(smokeGeo, smokeMat.clone());
-      m.position.set(
+      let slot = smokePool.find((s) => !s.active);
+      if (!slot) {
+        slot = smokePool[smokeCursor++ % SMOKE_CAPACITY];
+      }
+      slot.active = true;
+      slot.life = 0;
+      slot.maxLife = 1.8;
+      slot.vy = 0.55 + Math.random() * 0.35;
+      slot.mesh.visible = true;
+      slot.mesh.position.set(
         -0.46 + (Math.random() - 0.5) * 0.12,
         2.25,
         -0.22 + (Math.random() - 0.5) * 0.12
       );
-      m.scale.setScalar(burst ? 0.9 + Math.random() * 0.6 : 0.7);
-      docContent.add(m);
-      smokePool.push({ mesh: m, life: 0, maxLife: 1.8, vy: 0.55 + Math.random() * 0.35 });
+      slot.mesh.scale.setScalar(burst ? 0.9 + Math.random() * 0.6 : 0.7);
+      slot.mat.opacity = 0.66;
     }
   }
 
@@ -1275,20 +1297,20 @@ export function createIslandLandmarks(): IslandLandmarksHandle {
           smokeTimer = 0.72;
           emitSmoke(false);
         }
-        for (let i = smokePool.length - 1; i >= 0; i--) {
+        for (let i = 0; i < smokePool.length; i++) {
           const sp = smokePool[i];
+          if (!sp.active) continue;
           sp.life += dt;
           const p = sp.life / sp.maxLife;
           if (p >= 1) {
-            docContent.remove(sp.mesh);
-            (sp.mesh.material as THREE.Material).dispose();
-            smokePool.splice(i, 1);
+            sp.active = false;
+            sp.mesh.visible = false;
             continue;
           }
           sp.mesh.position.y += dt * sp.vy;
           sp.mesh.position.x += dt * 0.16;
           sp.mesh.scale.setScalar(0.75 + p * 0.95);
-          (sp.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.66;
+          sp.mat.opacity = (1 - p) * 0.66;
         }
       },
     },

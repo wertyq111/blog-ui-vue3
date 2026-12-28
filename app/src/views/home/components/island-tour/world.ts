@@ -13,6 +13,7 @@ import {
   paperTextures,
   platform,
   prismFold,
+  releaseScratchCanvases,
   rng,
   windSway,
   type HingeHandle,
@@ -116,14 +117,15 @@ function tagZone(obj: THREE.Object3D, key: ZoneKey) {
   });
 }
 
-/** 根据像素画布生成纸艺贴图并挂载纸纹凹凸 */
+/** 根据像素画布生成纸艺贴图并挂载纸纹凹凸（逻辑坐标 1536x1152，物理输出 1024x768 省 55% 显存） */
 function makeGroundTexture(paper: PaperTextures): THREE.CanvasTexture {
   const W = 1536;
   const H = 1152;
   const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
+  c.width = 1024;
+  c.height = 768;
   const g = c.getContext("2d")!;
+  g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
 
   // 世界坐标 [-52, 52] x [-46, 36] 映射到画布
   const x0 = -52;
@@ -1625,6 +1627,7 @@ export function buildWorkIslandWorld(
       thickness: 0.12,
       pxPerUnit: 18,
       effects: 0,
+      back: false,
       paint: (P: any) => {
         P.gradient(spec.color, "#d8efe0", 0);
       },
@@ -1642,6 +1645,7 @@ export function buildWorkIslandWorld(
       thickness: 0.09,
       pxPerUnit: 24,
       effects: 0,
+      back: false,
       paint: (P: any) => P.fill("#fffdf7"),
     });
     const cg = new THREE.Group();
@@ -1869,36 +1873,49 @@ export function buildWorkIslandWorld(
     life.update(dt, focusTarget);
   };
 
+  // 建场完毕后立即释放 paperkit-2d 模块级全局临时画布
+  releaseScratchCanvases();
+
   const dispose = () => {
     groundTex.dispose();
     beamAlphaTex.dispose();
     paper.map.dispose();
     paper.normalMap.dispose();
-    root.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-      const mats = Array.isArray(mesh.material)
-        ? mesh.material
-        : mesh.material
-          ? [mesh.material]
-          : [];
-      for (const m of mats) {
-        const std = m as THREE.MeshStandardMaterial;
-        std.map?.dispose?.();
-        std.emissiveMap?.dispose?.();
-        m.dispose();
-      }
-    });
-    life.group.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-      const mats = Array.isArray(mesh.material)
-        ? mesh.material
-        : mesh.material
-          ? [mesh.material]
-          : [];
-      for (const m of mats) m.dispose();
-    });
+    const seenGeos = new Set<THREE.BufferGeometry>();
+    const seenMats = new Set<THREE.Material>();
+    const seenTex = new Set<THREE.Texture>([paper.map, paper.normalMap, groundTex, beamAlphaTex]);
+    const collectDispose = (group: THREE.Object3D) => {
+      group.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh) {
+          obj.dispose();
+        }
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry && !seenGeos.has(mesh.geometry)) {
+          seenGeos.add(mesh.geometry);
+          mesh.geometry.dispose();
+        }
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : mesh.material
+            ? [mesh.material]
+            : [];
+        for (const m of mats) {
+          if (!seenMats.has(m)) {
+            seenMats.add(m);
+            const std = m as THREE.MeshStandardMaterial & THREE.SpriteMaterial;
+            for (const tex of [std.map, std.emissiveMap, std.alphaMap]) {
+              if (tex && !seenTex.has(tex)) {
+                seenTex.add(tex);
+                tex.dispose();
+              }
+            }
+            m.dispose();
+          }
+        }
+      });
+    };
+    collectDispose(root);
+    collectDispose(life.group);
     scene.remove(root, life.group);
   };
 

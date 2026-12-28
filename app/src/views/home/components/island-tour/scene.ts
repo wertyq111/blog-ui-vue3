@@ -36,11 +36,12 @@ export function createPapercraftScene(
 ): PapercraftScene {
   const tStart = performance.now();
 
+  // PaperPost 全程离屏 MSAA 渲染，主画布关闭冗余 antialias 省去一整份全屏 MSAA 后缓冲
   const renderer = new THREE.WebGLRenderer({
-    antialias: true,
+    antialias: false,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.mobile ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, options.mobile ? 1.25 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.BasicShadowMap;
@@ -75,7 +76,7 @@ export function createPapercraftScene(
   const lights = paperLights(scene, {
     target: shadowTarget,
     shadowExtent: 28,
-    mapSize: options.mobile ? 2048 : 4096,
+    mapSize: options.mobile ? 1024 : 2048,
     distance: 64,
   });
   enableSoftShadows(lights.key, {
@@ -83,14 +84,17 @@ export function createPapercraftScene(
     maxPenumbra: 1.2,
     minPenumbra: 0.02,
     sheet: 0.3,
-    blockerSamples: options.mobile ? 8 : 16,
-    filterSamples: options.mobile ? 12 : 24,
+    blockerSamples: options.mobile ? 6 : 8,
+    filterSamples: options.mobile ? 10 : 12,
   });
 
-  // 宏镜头移轴后处理链（半浮点 MSAA + 40-tap DOF + 接触 AO + 轮廓线 + 雾效）
+  // 宏镜头移轴后处理链（2x MSAA 半浮点场景 + 半分辨率 DOF + 接触 AO + 轮廓线 + 雾效）
   const post = new PaperPost(renderer, scene, camera, {
     ...LENS_DEFAULTS,
-    taps: options.mobile ? 20 : 40,
+    taps: options.mobile ? 14 : 24,
+    maxTaps: options.mobile ? 16 : 28,
+    dofScale: 0.5,
+    samples: 2,
   });
 
   // 建造工作岛纸艺世界
@@ -210,15 +214,25 @@ export function createPapercraftScene(
     }
   };
 
+  let interactiveUntil = performance.now() + 2600;
+  const boostFps = (ms = 900) => {
+    interactiveUntil = Math.max(interactiveUntil, performance.now() + ms);
+  };
+
   const onControlStart = () => {
     flight = null;
     idleUntil = Infinity;
     resumeCurrent = true;
+    boostFps(1200);
+  };
+  const onControlChange = () => {
+    boostFps(450);
   };
   const onControlEnd = () => {
     idleUntil = performance.now() + IDLE_MS;
   };
   controls.addEventListener("start", onControlStart);
+  controls.addEventListener("change", onControlChange);
   controls.addEventListener("end", onControlEnd);
 
   // 拾取地标 & 点击前景剪纸海浪跃出小鱼
@@ -278,7 +292,62 @@ export function createPapercraftScene(
   canvas.addEventListener("pointermove", onPointerMove);
   canvas.addEventListener("pointerleave", onPointerLeave);
 
-  // 尺寸自适应（同步更新 renderer 与 PaperPost）
+  // 3D 标签投影（复用数组 + 坐标脏检查，镜头静止时不重复触碰 DOM）
+  const projVec = new THREE.Vector3();
+  const reusablePins: PinScreenPos[] = PAPERCRAFT_ZONES.map((z) => ({
+    key: z.key,
+    x: 0,
+    y: 0,
+    visible: false,
+  }));
+  const prevPinRounded = PAPERCRAFT_ZONES.map(() => ({
+    x: Number.NaN,
+    y: Number.NaN,
+    visible: false,
+  }));
+
+  const projectPins = () => {
+    if (!options.onProjectPins) return;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    let dirty = false;
+    for (let i = 0; i < PAPERCRAFT_ZONES.length; i++) {
+      const z = PAPERCRAFT_ZONES[i];
+      const handle = world.landmarkHandles.get(z.key);
+      const openFactor = handle ? Math.max(0.1, handle.hinge.p ?? 1) : 1;
+      projVec.set(z.x, z.y + z.pinOffsetY * openFactor, z.z);
+      projVec.project(camera);
+      const visible = projVec.z < 1 && projVec.z > -1;
+      const x = (projVec.x * 0.5 + 0.5) * w;
+      const y = (-projVec.y * 0.5 + 0.5) * h;
+      const rx = Math.round(x * 2);
+      const ry = Math.round(y * 2);
+      const prev = prevPinRounded[i];
+      if (prev.visible !== visible || prev.x !== rx || prev.y !== ry) {
+        prev.visible = visible;
+        prev.x = rx;
+        prev.y = ry;
+        dirty = true;
+      }
+      const pin = reusablePins[i];
+      pin.x = x;
+      pin.y = y;
+      pin.visible = visible;
+    }
+    if (dirty) {
+      options.onProjectPins(reusablePins);
+    }
+  };
+
+  const AMBIENT_FRAME_MS = 1000 / 30 - 1;
+  let raf = 0;
+  let running = false;
+  let last = 0;
+  let elapsed = 0;
+
+  // 尺寸自适应（同步更新 renderer 与 PaperPost；休眠定格态缩放时补画一帧避免清空变白）
+  // 注意：必须在 running / elapsed / projectPins 声明之后定义并首次调用，避免 TDZ ReferenceError
   const resize = () => {
     const w = container.clientWidth;
     const h = container.clientHeight;
@@ -287,41 +356,24 @@ export function createPapercraftScene(
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     post.setSize(w, h);
+    if (!running) {
+      post.focus.copy(controls.target);
+      fitShadow(lights, shadowTarget);
+      post.render(elapsed);
+      projectPins();
+    }
   };
   const ro = new ResizeObserver(resize);
   ro.observe(container);
   resize();
 
-  // 3D 标签投影
-  const projVec = new THREE.Vector3();
-  const projectPins = () => {
-    if (!options.onProjectPins) return;
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (!w || !h) return;
-    const pins: PinScreenPos[] = PAPERCRAFT_ZONES.map((z) => {
-      const handle = world.landmarkHandles.get(z.key);
-      const openFactor = handle ? Math.max(0.1, handle.hinge.p ?? 1) : 1;
-      projVec.set(z.x, z.y + z.pinOffsetY * openFactor, z.z);
-      projVec.project(camera);
-      const visible = projVec.z < 1 && projVec.z > -1;
-      return {
-        key: z.key,
-        x: (projVec.x * 0.5 + 0.5) * w,
-        y: (-projVec.y * 0.5 + 0.5) * h,
-        visible,
-      };
-    });
-    options.onProjectPins(pins);
-  };
-
-  let raf = 0;
-  let running = false;
-  let last = 0;
-  let elapsed = 0;
-
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
+
+    // 静置观赏限 30 FPS 控温降耗，用户拖拽 / 镜头飞行 / 折纸展开时自动提至 60 FPS
+    const highFps = now < interactiveUntil || flight !== null;
+    if (!highFps && now - last < AMBIENT_FRAME_MS) return;
+
     const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
     last = now;
     elapsed += dt;
@@ -361,6 +413,11 @@ export function createPapercraftScene(
         extraEmissives: world.extraEmissives,
         life: world.life,
       });
+      if (!running) {
+        post.focus.copy(controls.target);
+        fitShadow(lights, shadowTarget);
+        post.render(elapsed);
+      }
     },
     focusZone(key: ZoneKey) {
       const now = performance.now();
@@ -380,10 +437,12 @@ export function createPapercraftScene(
     },
     replayUnfold() {
       if (options.reducedMotion) return;
+      boostFps(2600);
       world.replayUnfold();
       options.onToyTriggered?.("📖 立体纸艺工作岛重新折起展开");
     },
     triggerToy(key: ZoneKey) {
+      boostFps(1200);
       const z = PAPERCRAFT_ZONES.find((item) => item.key === key);
       world.triggerToy(key);
       if (z) options.onToyTriggered?.(z.toyLabel);
@@ -405,6 +464,7 @@ export function createPapercraftScene(
       api.pause();
       ro.disconnect();
       controls.removeEventListener("start", onControlStart);
+      controls.removeEventListener("change", onControlChange);
       controls.removeEventListener("end", onControlEnd);
       controls.dispose();
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -414,6 +474,9 @@ export function createPapercraftScene(
       world.dispose();
       post.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.width = 0;
+      canvas.height = 0;
       canvas.remove();
     },
   };

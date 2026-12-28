@@ -83,7 +83,7 @@ export function mountWorkbenchHero3D(opts: MountOptions): WorkbenchHeroControlle
     antialias: true,
     powerPreference: "high-performance",
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -92,8 +92,11 @@ export function mountWorkbenchHero3D(opts: MountOptions): WorkbenchHeroControlle
   container.appendChild(renderer.domElement);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envTex;
+  const roomEnv = new RoomEnvironment();
+  const envRT = pmrem.fromScene(roomEnv, 0.04);
+  roomEnv.dispose();
+  pmrem.dispose();
+  scene.environment = envRT.texture;
   scene.environmentIntensity = 0.45;
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -143,11 +146,21 @@ export function mountWorkbenchHero3D(opts: MountOptions): WorkbenchHeroControlle
     renderer.domElement.style.cursor = active ? "pointer" : "grab";
   }
 
+  let interactiveUntil = 0;
+  const boostFps = (ms = 900) => {
+    interactiveUntil = Math.max(interactiveUntil, performance.now() + ms);
+  };
+  const onControlStart = () => boostFps(1200);
+  const onControlChange = () => boostFps(450);
+  controls.addEventListener("start", onControlStart);
+  controls.addEventListener("change", onControlChange);
+
   function handlePointerDown(ev: PointerEvent) {
     downX = ev.clientX;
     downY = ev.clientY;
     movedDist = 0;
     easingToOverview = false;
+    boostFps(1000);
   }
 
   function handlePointerMove(ev: PointerEvent) {
@@ -240,6 +253,9 @@ export function mountWorkbenchHero3D(opts: MountOptions): WorkbenchHeroControlle
     }
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    if (paused) {
+      renderer.render(scene, camera);
+    }
   }
   const resizeObs = new ResizeObserver(handleResize);
   resizeObs.observe(container);
@@ -248,14 +264,27 @@ export function mountWorkbenchHero3D(opts: MountOptions): WorkbenchHeroControlle
   const projVec = new THREE.Vector3();
   const followTargetWant = new THREE.Vector3();
   const followCamWant = new THREE.Vector3();
+  const reusablePins: LandmarkPinCoord[] = diorama.clickableActions.map((act) => ({
+    id: act.id,
+    x: 0,
+    y: 0,
+    visible: false,
+  }));
+  const reusableMascotPin: SpeechAnchorCoord = { x: 0, y: 0, visible: false };
 
+  const AMBIENT_FRAME_MS = 1000 / 30 - 1;
   let rafId = 0;
   let prevTime = performance.now();
 
   function tick(now: number) {
     if (paused || disposed) return;
     rafId = requestAnimationFrame(tick);
-    const dt = Math.min(0.05, (now - prevTime) / 1000);
+
+    // 静置巡游限 30 FPS 控温降耗，用户拖拽或镜头过渡时自动提至 60 FPS
+    const highFps = now < interactiveUntil || easingToOverview || followMascot;
+    if (!highFps && now - prevTime < AMBIENT_FRAME_MS) return;
+
+    const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
     prevTime = now;
     const elapsed = now / 1000;
     PLUSH_LIGHT.uTime.value = elapsed;
@@ -282,32 +311,28 @@ export function mountWorkbenchHero3D(opts: MountOptions): WorkbenchHeroControlle
     if (opts.onFrameProject) {
       const cw = container.clientWidth;
       const ch = container.clientHeight;
-      const pins: LandmarkPinCoord[] = diorama.clickableActions.map((act) => {
+      for (let i = 0; i < diorama.clickableActions.length; i++) {
+        const act = diorama.clickableActions[i];
+        const pin = reusablePins[i];
         act.pinAnchor.getWorldPosition(projVec);
         projVec.project(camera);
-        const visible =
+        pin.visible =
           projVec.z < 1 &&
           projVec.x > -1.05 &&
           projVec.x < 1.05 &&
           projVec.y > -1.05 &&
           projVec.y < 1.05;
-        return {
-          id: act.id,
-          x: (projVec.x * 0.5 + 0.5) * cw,
-          y: (-projVec.y * 0.5 + 0.5) * ch,
-          visible,
-        };
-      });
+        pin.x = (projVec.x * 0.5 + 0.5) * cw;
+        pin.y = (-projVec.y * 0.5 + 0.5) * ch;
+      }
 
       diorama.mascot.headAnchor.getWorldPosition(projVec);
       projVec.project(camera);
-      const mascotPin: SpeechAnchorCoord = {
-        x: (projVec.x * 0.5 + 0.5) * cw,
-        y: (-projVec.y * 0.5 + 0.5) * ch,
-        visible:
-          projVec.z < 1 && projVec.x > -1 && projVec.x < 1 && projVec.y > -1 && projVec.y < 1,
-      };
-      opts.onFrameProject(pins, mascotPin);
+      reusableMascotPin.x = (projVec.x * 0.5 + 0.5) * cw;
+      reusableMascotPin.y = (-projVec.y * 0.5 + 0.5) * ch;
+      reusableMascotPin.visible =
+        projVec.z < 1 && projVec.x > -1 && projVec.x < 1 && projVec.y > -1 && projVec.y < 1;
+      opts.onFrameProject(reusablePins, reusableMascotPin);
     }
   }
   rafId = requestAnimationFrame(tick);
@@ -375,27 +400,40 @@ export function mountWorkbenchHero3D(opts: MountOptions): WorkbenchHeroControlle
       paused = true;
       cancelAnimationFrame(rafId);
       resizeObs.disconnect();
+      controls.removeEventListener("start", onControlStart);
+      controls.removeEventListener("change", onControlChange);
       dom.removeEventListener("pointerdown", handlePointerDown);
       dom.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", handlePointerUp);
       diorama.dispose();
+      const seenGeos = new Set<THREE.BufferGeometry>();
+      const seenMats = new Set<THREE.Material>();
       scene.traverse((obj) => {
+        if (obj instanceof THREE.InstancedMesh) {
+          obj.dispose();
+        }
         const mesh = obj as THREE.Mesh & THREE.Points & THREE.Line;
-        if (mesh.geometry) {
+        if (mesh.geometry && !seenGeos.has(mesh.geometry)) {
+          seenGeos.add(mesh.geometry);
           mesh.geometry.dispose();
         }
         if (mesh.material) {
-          if (Array.isArray(mesh.material)) {
-            mesh.material.forEach(disposeMaterial);
-          } else {
-            disposeMaterial(mesh.material);
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) {
+            if (!seenMats.has(m)) {
+              seenMats.add(m);
+              disposeMaterial(m);
+            }
           }
         }
       });
       controls.dispose();
-      pmrem.dispose();
-      envTex.dispose();
+      scene.environment = null;
+      envRT.dispose();
       renderer.dispose();
+      renderer.forceContextLoss();
+      dom.width = 0;
+      dom.height = 0;
       dom.remove();
     },
   };

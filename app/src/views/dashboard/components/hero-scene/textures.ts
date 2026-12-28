@@ -20,6 +20,19 @@ function makeTexture(
   return tex;
 }
 
+function makeScaledCanvas(logicalSize: number, physicalSize = 256): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+} {
+  const canvas = document.createElement("canvas");
+  canvas.width = physicalSize;
+  canvas.height = physicalSize;
+  const ctx = canvas.getContext("2d")!;
+  const scale = physicalSize / logicalSize;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  return { canvas, ctx };
+}
+
 /** Staggered scalloped terracotta / wooden shingle roof tiles + bump map */
 export function makeRoofShingleTextures(
   baseHex: string,
@@ -29,15 +42,8 @@ export function makeRoofShingleTextures(
   repeatY = 3
 ): PairedTextures {
   const size = 512;
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d")!;
-
-  const b = document.createElement("canvas");
-  b.width = size;
-  b.height = size;
-  const bCtx = b.getContext("2d")!;
+  const { canvas: c, ctx } = makeScaledCanvas(size);
+  const { canvas: b, ctx: bCtx } = makeScaledCanvas(size);
 
   ctx.fillStyle = darkHex;
   ctx.fillRect(0, 0, size, size);
@@ -108,15 +114,8 @@ export function makeTimberPlankTextures(
   repeatY = 2
 ): PairedTextures {
   const size = 512;
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d")!;
-
-  const b = document.createElement("canvas");
-  b.width = size;
-  b.height = size;
-  const bCtx = b.getContext("2d")!;
+  const { canvas: c, ctx } = makeScaledCanvas(size);
+  const { canvas: b, ctx: bCtx } = makeScaledCanvas(size);
 
   ctx.fillStyle = baseHex;
   ctx.fillRect(0, 0, size, size);
@@ -173,10 +172,7 @@ export function makeTimberPlankTextures(
 /** Warm cream lime-plaster wall with subtle cobblestone wainscot foundation */
 export function makeStuccoWallTexture(): THREE.CanvasTexture {
   const size = 512;
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d")!;
+  const { canvas: c, ctx } = makeScaledCanvas(size);
 
   const grad = ctx.createLinearGradient(0, 0, 0, size);
   grad.addColorStop(0, "#fffaf0");
@@ -230,10 +226,7 @@ export function makeStripedAwningTexture(
   stripes = 12
 ): THREE.CanvasTexture {
   const size = 512;
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d")!;
+  const { canvas: c, ctx } = makeScaledCanvas(size);
 
   const stripeW = size / stripes;
   for (let i = 0; i < stripes; i++) {
@@ -256,15 +249,8 @@ export function makeStripedAwningTexture(
 /** Pale limestone masonry blocks + bump map */
 export function makeCarvedStoneTextures(repeatX = 2, repeatY = 1): PairedTextures {
   const size = 512;
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext("2d")!;
-
-  const b = document.createElement("canvas");
-  b.width = size;
-  b.height = size;
-  const bCtx = b.getContext("2d")!;
+  const { canvas: c, ctx } = makeScaledCanvas(size);
+  const { canvas: b, ctx: bCtx } = makeScaledCanvas(size);
 
   ctx.fillStyle = "#b7afa0";
   ctx.fillRect(0, 0, size, size);

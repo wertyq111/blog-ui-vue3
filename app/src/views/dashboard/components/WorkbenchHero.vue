@@ -3,6 +3,11 @@
     class="wb-hero wb-hero3d"
     :class="['weather-mode-' + currentWeather, { 'wb-hero3d--fallback': sceneFailed }]"
     aria-label="工作台三维箱庭横幅"
+    @pointerenter="markActive"
+    @pointermove.passive="markActive"
+    @pointerdown.passive="markActive"
+    @touchstart.passive="markActive"
+    @wheel.passive="markActive"
   >
     <!-- Three.js 箱庭舞台 -->
     <div v-if="!sceneFailed" ref="stageEl" class="wb-hero3d-canvas"></div>
@@ -41,15 +46,15 @@
     </div>
 
     <!-- 3D 地标实时投影迷你铭牌（点击直达对应业务页） -->
-    <div v-if="!sceneFailed && sceneReady && showPins" class="wb-hero3d-pins-layer">
+    <div v-if="!sceneFailed && sceneReady" v-show="showPins" class="wb-hero3d-pins-layer">
       <button
         v-for="act in ACTION_ITEMS"
-        v-show="pinMap[act.id]?.visible"
         :key="act.id"
+        :ref="(el) => setPinRef(act.id, el)"
         type="button"
         class="wb-hero3d-pin"
         :class="{ 'wb-hero3d-pin--primary': act.id === 'daily' }"
-        :style="pinStyle(act.id)"
+        style="display: none"
         :title="`前往「${act.landmark}」：${act.label}`"
         @mouseenter="handlePinHover(act.id)"
         @mouseleave="handlePinHover(null)"
@@ -63,9 +68,9 @@
     <!-- 龙猫头顶实时对话气泡 -->
     <div
       v-if="!sceneFailed && sceneReady"
+      ref="speechEl"
       class="wb-hero3d-speech"
       :class="{ 'wb-hero3d-speech--on': speechVisible && !!speechText }"
-      :style="speechStyle"
     >
       {{ speechText }}
     </div>
@@ -73,6 +78,13 @@
     <!-- 顶部轻提示 Toast -->
     <Transition name="wb-hero3d-toast">
       <div v-if="toastText" class="wb-hero3d-toast">{{ toastText }}</div>
+    </Transition>
+
+    <!-- 闲置自动休眠提示（移入或点击即唤醒） -->
+    <Transition name="wb-hero3d-toast">
+      <div v-if="!sceneFailed && sceneReady && sleeping" class="wb-hero3d-sleep-badge">
+        💤 闲置休眠中 · 移入唤醒
+      </div>
     </Transition>
 
     <!-- 右上角紧凑天气开关（点击展开 12 种气象体验） -->
@@ -164,9 +176,9 @@ import {
   onBeforeUnmount,
   onDeactivated,
   onMounted,
-  reactive,
   ref,
   watch,
+  type ComponentPublicInstance,
 } from "vue";
 import { useRouter } from "vue-router";
 import { useUserStore } from "@/store/modules/user";
@@ -320,33 +332,79 @@ const followingMascot = ref(false);
 const toastText = ref("");
 const speechText = ref("");
 const speechVisible = ref(false);
-const mascotAnchor = reactive<SpeechAnchorCoord>({ x: 0, y: 0, visible: false });
-const pinMap = reactive<Record<ActionId, LandmarkPinCoord>>({
-  daily: { id: "daily", x: 0, y: 0, visible: false },
-  doc: { id: "doc", x: 0, y: 0, visible: false },
-  todo: { id: "todo", x: 0, y: 0, visible: false },
-  path: { id: "path", x: 0, y: 0, visible: false },
-});
+const speechEl = ref<HTMLElement | null>(null);
 
+// 直接操作投影 DOM 节点，避免每帧写入 Vue reactive 触发整个组件树重渲染
+const pinRefs = new Map<ActionId, HTMLButtonElement>();
+const lastPinState = new Map<ActionId, { x: number; y: number; visible: boolean }>();
+let lastSpeechState = { x: Number.NaN, y: Number.NaN };
+
+function setPinRef(id: ActionId, el: Element | ComponentPublicInstance | null) {
+  if (el instanceof HTMLButtonElement) {
+    pinRefs.set(id, el);
+    lastPinState.delete(id);
+  } else {
+    pinRefs.delete(id);
+    lastPinState.delete(id);
+  }
+}
+
+function applyProjectedPins(pins: LandmarkPinCoord[], mPin: SpeechAnchorCoord) {
+  if (showPins.value) {
+    for (const p of pins) {
+      const el = pinRefs.get(p.id);
+      if (!el) continue;
+      const rx = Math.round(p.x);
+      const ry = Math.round(p.y);
+      const prev = lastPinState.get(p.id);
+      if (!prev || prev.visible !== p.visible) {
+        el.style.display = p.visible ? "" : "none";
+      }
+      if (p.visible && (!prev || prev.x !== rx || prev.y !== ry)) {
+        el.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -100%)`;
+      }
+      if (prev) {
+        prev.x = rx;
+        prev.y = ry;
+        prev.visible = p.visible;
+      } else {
+        lastPinState.set(p.id, { x: rx, y: ry, visible: p.visible });
+      }
+    }
+  }
+
+  const spEl = speechEl.value;
+  if (spEl && speechVisible.value && speechText.value) {
+    const mx = Math.round(mPin.x);
+    const my = Math.round(mPin.y);
+    if (mx !== lastSpeechState.x || my !== lastSpeechState.y) {
+      spEl.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -108%)`;
+      lastSpeechState.x = mx;
+      lastSpeechState.y = my;
+    }
+  }
+}
+
+const DEACTIVATE_DISPOSE_MS = 5000;
+const IDLE_SLEEP_MS = 25000;
+
+const sleeping = ref(false);
 let controller: WorkbenchHeroController | null = null;
 let unmounted = false;
+let isActive = true;
+let inView = true;
+let sceneGen = 0;
+let initializing = false;
+let lastActivityAt = performance.now();
+let viewObserver: IntersectionObserver | null = null;
+let deactivateTimer: number | null = null;
+let idleSleepTimer: number | null = null;
 let toastTimer: number | null = null;
 let speechTimer: number | null = null;
 
 const currentWeatherMeta = computed(
   () => WEATHER_OPTIONS.find((item) => item.key === currentWeather.value) ?? WEATHER_OPTIONS[1]
 );
-
-const speechStyle = computed(() => ({
-  transform: `translate3d(${Math.round(mascotAnchor.x)}px, ${Math.round(mascotAnchor.y)}px, 0) translate(-50%, -108%)`,
-}));
-
-function pinStyle(id: ActionId) {
-  const pt = pinMap[id];
-  return {
-    transform: `translate3d(${Math.round(pt.x)}px, ${Math.round(pt.y)}px, 0) translate(-50%, -100%)`,
-  };
-}
 
 function getDefaultWeather(): WeatherMode {
   const h = new Date().getHours();
@@ -424,6 +482,7 @@ function showSpeech(text: string) {
 }
 
 function selectWeather(mode: WeatherMode) {
+  markActive();
   currentWeather.value = mode;
   weatherMenuOpen.value = false;
   const tempNum = Number.parseInt(weatherTemp.value, 10) || 24;
@@ -447,15 +506,18 @@ function navigateAction(id: ActionId) {
 }
 
 function handlePinHover(id: ActionId | null) {
+  if (id) markActive();
   controller?.setHoverActionById(id);
 }
 
 function handlePinClick(id: ActionId) {
+  markActive();
   controller?.triggerActionById(id);
   navigateAction(id);
 }
 
 function handleResetOverview() {
+  markActive();
   followingMascot.value = false;
   controller?.resetOverview();
   showToast("🧭 已复位工作小岛俯视全貌");
@@ -463,15 +525,18 @@ function handleResetOverview() {
 
 function handleToggleFollow() {
   if (!controller) return;
+  markActive();
   followingMascot.value = controller.toggleFollowMascot();
   showToast(followingMascot.value ? "🔍 正在跟拍巡岛龙猫" : "🧭 已切回俯视全貌视角");
 }
 
 function handleStartFishing() {
+  markActive();
   controller?.startFishing();
 }
 
 function handleWildlifeShowcase() {
+  markActive();
   controller?.triggerWildlifeShowcase();
   showToast("🐋 鲸鱼跃水、海豚、鲨鱼与大雁群已集结！");
 }
@@ -489,6 +554,7 @@ async function fetchWeather() {
     if (controller) {
       controller.setWeather(mode);
       controller.setProfile(buildProfilePayload());
+      if (isActive && inView) markActive();
     }
   } catch {
     currentWeather.value = getDefaultWeather();
@@ -502,25 +568,92 @@ const onDocumentPointerDown = (ev: PointerEvent) => {
   }
 };
 
-const onVisibilityChange = () => {
-  if (!controller) return;
-  if (document.visibilityState === "visible") controller.resume();
-  else controller.pause();
+const clearIdleTimer = () => {
+  if (idleSleepTimer !== null) {
+    window.clearTimeout(idleSleepTimer);
+    idleSleepTimer = null;
+  }
 };
 
-watch([nickname, avatarSrc, greeting, weatherText, weatherTemp, weatherCity], () => {
-  controller?.setProfile(buildProfilePayload());
-});
+const scheduleIdleSleep = () => {
+  clearIdleTimer();
+  if (unmounted || !controller || !isActive || !inView || document.visibilityState !== "visible") {
+    return;
+  }
+  const remaining = IDLE_SLEEP_MS - (performance.now() - lastActivityAt);
+  if (remaining <= 0) {
+    sleeping.value = true;
+    controller.pause();
+    return;
+  }
+  idleSleepTimer = window.setTimeout(() => {
+    idleSleepTimer = null;
+    scheduleIdleSleep();
+  }, remaining + 50);
+};
 
-onMounted(async () => {
-  document.addEventListener("pointerdown", onDocumentPointerDown);
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  fetchWeather();
+const markActive = () => {
+  lastActivityAt = performance.now();
+  if (sleeping.value) {
+    sleeping.value = false;
+    syncRunning();
+    return;
+  }
+  if (
+    idleSleepTimer === null &&
+    controller &&
+    isActive &&
+    inView &&
+    document.visibilityState === "visible"
+  ) {
+    scheduleIdleSleep();
+  }
+};
 
-  if (!stageEl.value) return;
+const syncRunning = () => {
+  if (!controller) return;
+  if (isActive && inView && document.visibilityState === "visible") {
+    if (sleeping.value) {
+      controller.pause();
+    } else {
+      controller.resume();
+      scheduleIdleSleep();
+    }
+  } else {
+    clearIdleTimer();
+    controller.pause();
+  }
+};
+
+const onVisibilityChange = () => {
+  syncRunning();
+};
+
+function disposeScene() {
+  clearIdleTimer();
+  sceneGen++;
+  initializing = false;
+  sleeping.value = false;
+  if (controller) {
+    controller.dispose();
+    controller = null;
+  }
+  sceneReady.value = false;
+  followingMascot.value = false;
+  lastPinState.clear();
+  lastSpeechState = { x: Number.NaN, y: Number.NaN };
+}
+
+async function initScene() {
+  if (unmounted || !stageEl.value || controller || initializing || sceneFailed.value) return;
+  initializing = true;
+  const gen = ++sceneGen;
   try {
     const { mountWorkbenchHero3D } = await import("./hero-scene/scene");
-    if (unmounted || !stageEl.value) return;
+    if (unmounted || gen !== sceneGen || !isActive || !stageEl.value) {
+      initializing = false;
+      return;
+    }
 
     const baseUrl = import.meta.env.BASE_URL.endsWith("/")
       ? import.meta.env.BASE_URL
@@ -537,38 +670,85 @@ onMounted(async () => {
         showToast(toast);
         navigateAction(id);
       },
-      onFrameProject: (pins, mPin) => {
-        for (const p of pins) {
-          pinMap[p.id] = p;
-        }
-        mascotAnchor.x = mPin.x;
-        mascotAnchor.y = mPin.y;
-        mascotAnchor.visible = mPin.visible;
-      },
+      onFrameProject: applyProjectedPins,
     });
     sceneReady.value = true;
+    initializing = false;
+    sleeping.value = false;
+    lastActivityAt = performance.now();
+    syncRunning();
   } catch (err) {
+    initializing = false;
     console.error("Failed to initialize workbench 3D hero:", err);
     sceneFailed.value = true;
   }
+}
+
+watch([nickname, avatarSrc, greeting, weatherText, weatherTemp, weatherCity], () => {
+  controller?.setProfile(buildProfilePayload());
+});
+
+onMounted(() => {
+  document.addEventListener("pointerdown", onDocumentPointerDown);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  fetchWeather();
+
+  if (stageEl.value) {
+    viewObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        inView = entry.isIntersecting;
+        syncRunning();
+      },
+      { threshold: 0.05 }
+    );
+    viewObserver.observe(stageEl.value);
+  }
+
+  void initScene();
 });
 
 onActivated(() => {
-  controller?.resume();
+  isActive = true;
+  sleeping.value = false;
+  lastActivityAt = performance.now();
+  if (deactivateTimer !== null) {
+    window.clearTimeout(deactivateTimer);
+    deactivateTimer = null;
+  }
+  if (!controller && !sceneFailed.value) {
+    void initScene();
+  } else {
+    syncRunning();
+  }
 });
 
 onDeactivated(() => {
-  controller?.pause();
+  isActive = false;
+  clearIdleTimer();
+  syncRunning();
+  if (deactivateTimer !== null) window.clearTimeout(deactivateTimer);
+  // keep-alive 后台页长期不返回时彻底释放 WebGL 显存与解码器，切回再按需重建
+  deactivateTimer = window.setTimeout(() => {
+    deactivateTimer = null;
+    if (!isActive && !unmounted) {
+      disposeScene();
+    }
+  }, DEACTIVATE_DISPOSE_MS);
 });
 
 onBeforeUnmount(() => {
   unmounted = true;
+  isActive = false;
+  clearIdleTimer();
   document.removeEventListener("pointerdown", onDocumentPointerDown);
   document.removeEventListener("visibilitychange", onVisibilityChange);
+  viewObserver?.disconnect();
+  viewObserver = null;
+  if (deactivateTimer !== null) window.clearTimeout(deactivateTimer);
   if (toastTimer !== null) window.clearTimeout(toastTimer);
   if (speechTimer !== null) window.clearTimeout(speechTimer);
-  controller?.dispose();
-  controller = null;
+  disposeScene();
 });
 </script>
 
@@ -930,6 +1110,22 @@ onBeforeUnmount(() => {
   &:hover {
     background: #14b3a5;
   }
+}
+
+.wb-hero3d-sleep-badge {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 7;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #3d5b54;
+  pointer-events: none;
+  background: rgba(255, 253, 246, 0.84);
+  border: 1.5px solid rgba(224, 216, 199, 0.88);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(21, 56, 52, 0.12);
 }
 
 @media (max-width: 768px) {

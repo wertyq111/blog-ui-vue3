@@ -10,16 +10,20 @@ export interface WildlifeHandle {
 
 interface SplashDrop {
   mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
   vel: THREE.Vector3;
   life: number;
   maxLife: number;
+  active: boolean;
 }
 
 interface SplashRing {
   mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
   life: number;
   maxLife: number;
   maxScale: number;
+  active: boolean;
 }
 
 function normalizeGlbInstance(
@@ -91,51 +95,76 @@ export function createIslandWildlife(
   scene.add(root);
 
   // ==========================================
-  // 1. Shared Ocean Splash Foam Rings & Droplet Spray Pool
+  // 1. Pre-allocated Ocean Splash Foam Rings & Droplet Spray Pool (zero runtime Material allocs)
   // ==========================================
-  const drops: SplashDrop[] = [];
-  const rings: SplashRing[] = [];
+  const RING_POOL_SIZE = 8;
+  const DROP_POOL_SIZE = 36;
   const dropGeo = new THREE.SphereGeometry(0.065, 8, 6);
-  const dropMat = new THREE.MeshBasicMaterial({
-    color: "#effaff",
-    transparent: true,
-    opacity: 0.85,
-  });
   const ringGeo = new THREE.RingGeometry(0.24, 0.38, 22);
   ringGeo.rotateX(-Math.PI / 2);
-  const ringMatBase = new THREE.MeshBasicMaterial({
-    color: "#ffffff",
-    transparent: true,
-    opacity: 0.75,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
+
+  const rings: SplashRing[] = [];
+  for (let i = 0; i < RING_POOL_SIZE; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#ffffff",
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(ringGeo, mat);
+    mesh.visible = false;
+    root.add(mesh);
+    rings.push({ mesh, mat, life: 0, maxLife: 1.05, maxScale: 3.0, active: false });
+  }
+
+  const drops: SplashDrop[] = [];
+  for (let i = 0; i < DROP_POOL_SIZE; i++) {
+    const mat = new THREE.MeshBasicMaterial({
+      color: "#effaff",
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(dropGeo, mat);
+    mesh.visible = false;
+    root.add(mesh);
+    drops.push({ mesh, mat, vel: new THREE.Vector3(), life: 0, maxLife: 0.75, active: false });
+  }
+
+  let ringCursor = 0;
+  let dropCursor = 0;
 
   function spawnSplash(x: number, z: number, scale = 1.0) {
-    const rm = new THREE.Mesh(ringGeo, ringMatBase.clone());
-    rm.position.set(x, 0.04, z);
-    rm.scale.setScalar(0.5 * scale);
-    root.add(rm);
-    rings.push({ mesh: rm, life: 0, maxLife: 1.05, maxScale: 3.0 * scale });
+    let ring = rings.find((r) => !r.active);
+    if (!ring) ring = rings[ringCursor++ % RING_POOL_SIZE];
+    ring.active = true;
+    ring.life = 0;
+    ring.maxLife = 1.05;
+    ring.maxScale = 3.0 * scale;
+    ring.mesh.position.set(x, 0.04, z);
+    ring.mesh.scale.setScalar(0.5 * scale);
+    ring.mat.opacity = 0.68;
+    ring.mesh.visible = true;
 
-    const count = Math.round(8 * scale);
+    const count = Math.min(12, Math.round(8 * scale));
     for (let i = 0; i < count; i++) {
+      let drop = drops.find((d) => !d.active);
+      if (!drop) drop = drops[dropCursor++ % DROP_POOL_SIZE];
       const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
       const spd = (1.1 + Math.random() * 1.4) * Math.sqrt(scale);
-      const dm = new THREE.Mesh(dropGeo, dropMat.clone());
-      dm.position.set(x + Math.cos(a) * 0.15 * scale, 0.08, z + Math.sin(a) * 0.15 * scale);
-      dm.scale.setScalar((0.6 + Math.random() * 0.7) * Math.min(1.4, scale));
-      root.add(dm);
-      drops.push({
-        mesh: dm,
-        vel: new THREE.Vector3(
-          Math.cos(a) * spd,
-          (2.4 + Math.random() * 1.8) * Math.sqrt(scale),
-          Math.sin(a) * spd
-        ),
-        life: 0,
-        maxLife: 0.68 + Math.random() * 0.25,
-      });
+      drop.active = true;
+      drop.life = 0;
+      drop.maxLife = 0.68 + Math.random() * 0.25;
+      drop.mesh.position.set(x + Math.cos(a) * 0.15 * scale, 0.08, z + Math.sin(a) * 0.15 * scale);
+      drop.mesh.scale.setScalar((0.6 + Math.random() * 0.7) * Math.min(1.4, scale));
+      drop.vel.set(
+        Math.cos(a) * spd,
+        (2.4 + Math.random() * 1.8) * Math.sqrt(scale),
+        Math.sin(a) * spd
+      );
+      drop.mat.opacity = 0.85;
+      drop.mesh.visible = true;
     }
   }
 
@@ -337,7 +366,21 @@ export function createIslandWildlife(
     loadGlb(`${modelBaseUrl}stork.glb`),
   ])
     .then(([whaleGltf, dolphinGltf, sharkGltf, storkGltf]) => {
-      if (disposed) return;
+      if (disposed) {
+        for (const g of [whaleGltf, dolphinGltf, sharkGltf, storkGltf]) {
+          g.scene.traverse((obj) => {
+            const mesh = obj as THREE.Mesh;
+            if (mesh.geometry) mesh.geometry.dispose();
+            const mats = Array.isArray(mesh.material)
+              ? mesh.material
+              : mesh.material
+                ? [mesh.material]
+                : [];
+            for (const m of mats) m.dispose();
+          });
+        }
+        return;
+      }
       // Blue Whale (nose faces +Z directly in Quaternius fish_pack)
       const wInst = normalizeGlbInstance(whaleGltf, 3.85, 0);
       whalePivot.add(wInst.model);
@@ -651,34 +694,34 @@ export function createIslandWildlife(
         }
       }
 
-      // --- 6. Update Water Splash Rings & Droplet Spray ---
-      for (let i = rings.length - 1; i >= 0; i--) {
+      // --- 6. Update Pooled Water Splash Rings & Droplet Spray ---
+      for (let i = 0; i < rings.length; i++) {
         const r = rings[i];
+        if (!r.active) continue;
         r.life += dt;
         const p = r.life / r.maxLife;
         if (p >= 1) {
-          root.remove(r.mesh);
-          (r.mesh.material as THREE.Material).dispose();
-          rings.splice(i, 1);
+          r.active = false;
+          r.mesh.visible = false;
           continue;
         }
         r.mesh.scale.setScalar(THREE.MathUtils.lerp(0.5, r.maxScale, p));
-        (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.68;
+        r.mat.opacity = (1 - p) * 0.68;
       }
 
-      for (let i = drops.length - 1; i >= 0; i--) {
+      for (let i = 0; i < drops.length; i++) {
         const d = drops[i];
+        if (!d.active) continue;
         d.life += dt;
         const p = d.life / d.maxLife;
         if (p >= 1 || d.mesh.position.y < -0.05) {
-          root.remove(d.mesh);
-          (d.mesh.material as THREE.Material).dispose();
-          drops.splice(i, 1);
+          d.active = false;
+          d.mesh.visible = false;
           continue;
         }
         d.mesh.position.addScaledVector(d.vel, dt);
         d.vel.y -= dt * 8.2;
-        (d.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.85;
+        d.mat.opacity = (1 - p) * 0.85;
       }
     },
     dispose() {
@@ -689,15 +732,13 @@ export function createIslandWildlife(
       }
       allMixers.length = 0;
       for (const r of rings) {
-        root.remove(r.mesh);
-        (r.mesh.material as THREE.Material).dispose();
+        r.active = false;
+        r.mesh.visible = false;
       }
-      rings.length = 0;
       for (const d of drops) {
-        root.remove(d.mesh);
-        (d.mesh.material as THREE.Material).dispose();
+        d.active = false;
+        d.mesh.visible = false;
       }
-      drops.length = 0;
     },
   };
 }

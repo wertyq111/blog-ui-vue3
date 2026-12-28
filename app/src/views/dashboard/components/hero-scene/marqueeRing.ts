@@ -33,18 +33,21 @@ export function createMarqueeRing(): MarqueeRingHandle {
   const bandH = 0.64;
   const centerY = 1.06;
 
-  // Dynamic repeating marquee CanvasTexture (2048x180 -> bold legible LED ticker)
+  // Dynamic repeating marquee CanvasTexture (logical 2048x180 rendered to 1024x128 for lower VRAM)
+  const MARQUEE_W = 2048;
+  const MARQUEE_H = 180;
   const canvas = document.createElement("canvas");
-  canvas.width = 2048;
-  canvas.height = 180;
+  canvas.width = 1024;
+  canvas.height = 128;
   const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(canvas.width / MARQUEE_W, 0, 0, canvas.height / MARQUEE_H, 0, 0);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.repeat.set(3, 1);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
 
   const ribbonMat = new THREE.MeshStandardMaterial({
     map: tex,
@@ -120,6 +123,7 @@ export function createMarqueeRing(): MarqueeRingHandle {
   }
 
   let lastHour = -1;
+  let hourCheckAccum = 0;
   let currentPreset: WeatherPreset | null = null;
   let profile: MarqueeProfileState = {
     greeting: getGreetingByHour(),
@@ -128,8 +132,8 @@ export function createMarqueeRing(): MarqueeRingHandle {
   };
 
   function redrawRibbon(preset: WeatherPreset) {
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = MARQUEE_W;
+    const h = MARQUEE_H;
     ctx.clearRect(0, 0, w, h);
 
     // Rich translucent-jewel LED gradient strip
@@ -191,10 +195,14 @@ export function createMarqueeRing(): MarqueeRingHandle {
       // Right-to-left continuous circular ticker scroll
       tex.offset.x = (tex.offset.x + dt * 0.045) % 1;
 
-      const hr = new Date().getHours();
-      if (hr !== lastHour && currentPreset) {
-        lastHour = hr;
-        redrawRibbon(currentPreset);
+      hourCheckAccum += dt;
+      if (hourCheckAccum >= 30) {
+        hourCheckAccum = 0;
+        const hr = new Date().getHours();
+        if (hr !== lastHour && currentPreset) {
+          lastHour = hr;
+          redrawRibbon(currentPreset);
+        }
       }
       glowMat.emissiveIntensity =
         (currentPreset?.isNight ? 1.55 : 1.08) + Math.sin(elapsed * 2.6) * 0.14;

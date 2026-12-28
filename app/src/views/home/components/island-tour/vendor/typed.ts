@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { createLife as rawCreateLife } from "./paper-life.js";
 import {
   mix as rawMix,
+  releaseScratchCanvases as rawReleaseScratchCanvases,
   rng as rawRng,
   shade as rawShade,
   shape as rawShape,
@@ -94,6 +95,7 @@ export const LENS_DEFAULTS = RAW_LENS_DEFAULTS as Record<string, any>;
 export const rng = rawRng as (seed?: number) => () => number;
 export const mix = rawMix as (a: string, b: string, t: number) => string;
 export const shade = rawShade as (c: string, k: number) => string;
+export const releaseScratchCanvases = rawReleaseScratchCanvases as () => void;
 
 export const P2shape = rawShape as unknown as {
   rect: (w: number, h: number) => Point2D[];

@@ -13,7 +13,15 @@
     </div>
 
     <!-- 未按 Ctrl 的滚轮在捕获阶段拦下，不让它到达画布，页面照常滚动 -->
-    <div ref="stageEl" class="island-tour__stage" @wheel.capture.passive="onWheel">
+    <div
+      ref="stageEl"
+      class="island-tour__stage"
+      @wheel.capture.passive="onWheel"
+      @pointerenter="markActive"
+      @pointermove.passive="markActive"
+      @pointerdown.passive="markActive"
+      @touchstart.passive="markActive"
+    >
       <div ref="canvasHost" class="island-tour__canvas"></div>
       <div v-if="!ready" class="island-tour__placeholder">正在裁切折纸岛屿与水彩纸海…</div>
 
@@ -137,6 +145,13 @@
       <Transition name="island-tour-toast">
         <div v-if="toastText" class="island-tour__toast">{{ toastText }}</div>
       </Transition>
+
+      <!-- 闲置自动休眠提示（移入或点击舞台秒唤醒） -->
+      <Transition name="island-tour-toast">
+        <div v-if="ready && sleeping && !playing" class="island-tour__sleep-badge">
+          💤 闲置休眠中 · 移入唤醒
+        </div>
+      </Transition>
     </div>
   </section>
 </template>
@@ -209,23 +224,122 @@ const updatePins = (pins: PinScreenPos[]) => {
   }
 };
 
+const OFFSCREEN_DISPOSE_MS = 15000;
+const IDLE_SLEEP_MS = 25000;
+
+const sleeping = ref(false);
 let inView = false;
 let loading = false;
 let unmounted = false;
+let sceneGen = 0;
+let lastActivityAt = performance.now();
 let preloadObserver: IntersectionObserver | null = null;
 let viewObserver: IntersectionObserver | null = null;
+let offscreenDisposeTimer: number | null = null;
+let idleSleepTimer: number | null = null;
+
+const clearOffscreenTimer = () => {
+  if (offscreenDisposeTimer !== null) {
+    window.clearTimeout(offscreenDisposeTimer);
+    offscreenDisposeTimer = null;
+  }
+};
+
+const clearIdleTimer = () => {
+  if (idleSleepTimer !== null) {
+    window.clearTimeout(idleSleepTimer);
+    idleSleepTimer = null;
+  }
+};
+
+const scheduleIdleSleep = () => {
+  clearIdleTimer();
+  if (unmounted || !scene.value || playing.value) return;
+  if (!inView || document.visibilityState !== "visible") return;
+  const remaining = IDLE_SLEEP_MS - (performance.now() - lastActivityAt);
+  if (remaining <= 0) {
+    sleeping.value = true;
+    scene.value.pause();
+    return;
+  }
+  idleSleepTimer = window.setTimeout(() => {
+    idleSleepTimer = null;
+    scheduleIdleSleep();
+  }, remaining + 50);
+};
+
+const markActive = () => {
+  lastActivityAt = performance.now();
+  if (sleeping.value) {
+    sleeping.value = false;
+    syncRunning();
+    return;
+  }
+  if (idleSleepTimer === null && scene.value && !playing.value && inView && document.visibilityState === "visible") {
+    scheduleIdleSleep();
+  }
+};
+
+const disposeScene = () => {
+  clearOffscreenTimer();
+  clearIdleTimer();
+  sceneGen++;
+  loading = false;
+  sleeping.value = false;
+  if (scene.value) {
+    scene.value.dispose();
+    scene.value = null;
+  }
+  ready.value = false;
+  activeKey.value = null;
+};
+
+const scheduleOffscreenDispose = () => {
+  if (offscreenDisposeTimer !== null || !scene.value) return;
+  offscreenDisposeTimer = window.setTimeout(() => {
+    offscreenDisposeTimer = null;
+    if (!unmounted && (!inView || document.visibilityState !== "visible")) {
+      // 离屏超 15s 彻底释放 WebGL 显存；后续仅当舞台真正滚回视口（viewObserver）时按需重建，避免预加载边界抖动循环
+      disposeScene();
+    }
+  }, OFFSCREEN_DISPOSE_MS);
+};
 
 const syncRunning = () => {
-  if (!scene.value) return;
-  if (inView && document.visibilityState === "visible") scene.value.resume();
-  else scene.value.pause();
+  const shouldRun = inView && document.visibilityState === "visible";
+  if (shouldRun) {
+    clearOffscreenTimer();
+    if (!scene.value && !loading && !failed.value && !unmounted) {
+      sleeping.value = false;
+      lastActivityAt = performance.now();
+      void load();
+      return;
+    }
+    if (sleeping.value && !playing.value) {
+      scene.value?.pause();
+    } else {
+      scene.value?.resume();
+      scheduleIdleSleep();
+    }
+  } else {
+    clearIdleTimer();
+    scene.value?.pause();
+    if (scene.value) {
+      scheduleOffscreenDispose();
+    }
+  }
 };
 
 async function load() {
+  if (loading || scene.value || unmounted || failed.value) return;
   loading = true;
+  const gen = ++sceneGen;
   try {
     const { createPapercraftScene } = await import("./island-tour/scene");
-    if (unmounted || !canvasHost.value) return;
+    if (unmounted || gen !== sceneGen || !canvasHost.value) {
+      loading = false;
+      return;
+    }
     scene.value = createPapercraftScene(canvasHost.value, {
       period: currentMood.value,
       reducedMotion,
@@ -237,29 +351,43 @@ async function load() {
       onToyTriggered: showToast,
     });
     ready.value = true;
+    loading = false;
+    sleeping.value = false;
+    lastActivityAt = performance.now();
     scene.value.setAutoplay(playing.value);
     syncRunning();
   } catch (err) {
+    loading = false;
     console.error("Failed to initialize papercraft scene:", err);
     failed.value = true;
   }
 }
 
 const onWheel = (e: WheelEvent) => {
+  markActive();
   if (!e.ctrlKey) e.stopPropagation();
 };
 
 const togglePlay = () => {
   playing.value = !playing.value;
   scene.value?.setAutoplay(playing.value);
+  if (playing.value) {
+    clearIdleTimer();
+    sleeping.value = false;
+    syncRunning();
+  } else {
+    markActive();
+  }
 };
 
 const selectZoneAndToy = (key: ZoneKey) => {
+  markActive();
   scene.value?.focusZone(key);
   scene.value?.triggerToy(key);
 };
 
 const selectMood = (period: TimePeriod) => {
+  markActive();
   currentMood.value = period;
   scene.value?.setPeriod(period);
 };
@@ -269,6 +397,7 @@ watch(
   (p) => {
     currentMood.value = p;
     scene.value?.setPeriod(p);
+    if (inView) markActive();
   }
 );
 
@@ -277,19 +406,19 @@ onMounted(() => {
   if (!el) return;
   preloadObserver = new IntersectionObserver(
     (entries) => {
-      if (loading || !entries.some((e) => e.isIntersecting)) return;
+      if (loading || scene.value || !entries.some((e) => e.isIntersecting)) return;
       preloadObserver?.disconnect();
       void load();
     },
-    { rootMargin: "100% 0px" }
+    { rootMargin: "25% 0px" }
   );
   viewObserver = new IntersectionObserver(
     (entries) => {
       const e = entries[entries.length - 1];
-      inView = e.isIntersecting;
+      inView = e.isIntersecting && e.intersectionRatio >= 0.08;
       syncRunning();
     },
-    { threshold: [0, 0.25] }
+    { threshold: [0, 0.08, 0.25] }
   );
   preloadObserver.observe(el);
   viewObserver.observe(el);
@@ -297,16 +426,19 @@ onMounted(() => {
 });
 
 onActivated(syncRunning);
-onDeactivated(() => scene.value?.pause());
+onDeactivated(() => {
+  scene.value?.pause();
+  scheduleOffscreenDispose();
+});
 
 onBeforeUnmount(() => {
   unmounted = true;
+  clearOffscreenTimer();
   if (toastTimer !== null) window.clearTimeout(toastTimer);
   preloadObserver?.disconnect();
   viewObserver?.disconnect();
   document.removeEventListener("visibilitychange", syncRunning);
-  scene.value?.dispose();
-  scene.value = null;
+  disposeScene();
 });
 </script>
 
@@ -574,6 +706,22 @@ onBeforeUnmount(() => {
 .island-tour-toast-leave-to {
   opacity: 0;
   transform: translate(-50%, 10px);
+}
+
+.island-tour__sleep-badge {
+  position: absolute;
+  bottom: 14px;
+  left: 14px;
+  z-index: 6;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ai-text-2);
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ai-btn-face) 88%, transparent);
+  border: 1.5px solid var(--ai-border);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(78, 51, 25, 0.12);
 }
 
 @media (max-width: 767px) {

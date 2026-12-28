@@ -84,7 +84,7 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
   const keyLight = new THREE.DirectionalLight("#fff4de", 2.75);
   keyLight.position.set(-10, 16, 11);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.left = -10;
   keyLight.shadow.camera.right = 10;
   keyLight.shadow.camera.top = 10;
@@ -473,6 +473,11 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
   let pauseTimer = 0;
   let lastPausedIdx = -1;
   let lapCounter = 0;
+  const trailPoints: THREE.Vector3[] = Array.from({ length: trailCount }, () => new THREE.Vector3());
+  const tmpPatrolPos = new THREE.Vector3();
+  const tmpPatrolTan = new THREE.Vector3();
+  const tmpFishTarget = new THREE.Vector3();
+  const tmpLinePt = new THREE.Vector3();
 
   function buildNewPatrolLoop() {
     // Pick 6 distinct waypoints around the island sorted clockwise + small jitter
@@ -493,6 +498,9 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
         )
     );
     patrolCurve = new THREE.CatmullRomCurve3(curvePts, true, "catmullrom", 0.55);
+    for (let i = 0; i < trailCount; i++) {
+      patrolCurve.getPointAt(i / trailCount, trailPoints[i]);
+    }
     patrolStopAngles = chosen.map((pt, idx) => ({ u: idx / chosen.length, point: pt }));
     lastPausedIdx = -1;
     lapCounter++;
@@ -713,27 +721,33 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
   function fireLightningNow() {
     const sx = (Math.random() - 0.5) * 8;
     const sz = -6.5 + Math.random() * 5.0;
-    const pts: THREE.Vector3[] = [];
+    const trunkAttr = lightningTrunk.geometry.attributes.position as THREE.BufferAttribute;
+    let bStartX = sx;
+    let bStartY = 9.2;
     for (let i = 0; i < 8; i++) {
       const t = i / 7;
-      pts.push(
-        new THREE.Vector3(sx + (i === 0 ? 0 : (Math.random() - 0.5) * 1.4), 9.2 - t * 8.6, sz)
-      );
+      const x = sx + (i === 0 ? 0 : (Math.random() - 0.5) * 1.4);
+      const y = 9.2 - t * 8.6;
+      trunkAttr.setXYZ(i, x, y, sz);
+      if (i === 3) {
+        bStartX = x;
+        bStartY = y;
+      }
     }
-    const bStart = pts[3];
-    const bPts: THREE.Vector3[] = [];
+    trunkAttr.needsUpdate = true;
+
+    const branchAttr = lightningBranch.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < 5; i++) {
       const t = i / 4;
-      bPts.push(
-        new THREE.Vector3(
-          bStart.x + t * 1.4 + (Math.random() - 0.5) * 0.5,
-          bStart.y - t * 3.1,
-          sz + 0.3
-        )
+      branchAttr.setXYZ(
+        i,
+        bStartX + t * 1.4 + (Math.random() - 0.5) * 0.5,
+        bStartY - t * 3.1,
+        sz + 0.3
       );
     }
-    lightningTrunk.geometry.setFromPoints(pts);
-    lightningBranch.geometry.setFromPoints(bPts);
+    branchAttr.needsUpdate = true;
+
     lightningFlash = 1.0;
     lightningTrunk.visible = true;
     lightningBranch.visible = true;
@@ -794,7 +808,19 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
   scene.add(fishGroup);
 
   new GLTFLoader().load(`${modelBaseUrl}koi.glb`, (gltf) => {
-    if (disposed) return;
+    if (disposed) {
+      gltf.scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : mesh.material
+            ? [mesh.material]
+            : [];
+        for (const m of mats) m.dispose();
+      });
+      return;
+    }
     const kScene = gltf.scene;
     kScene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(kScene);
@@ -980,20 +1006,20 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
 
         if (pauseTimer > 0) {
           pauseTimer -= dt;
-          const pos = patrolCurve.getPointAt(patrolU);
-          const tan = patrolCurve.getTangentAt(patrolU);
-          mascot.root.position.copy(pos);
-          mascot.setLocomotion(0, Math.atan2(tan.x, tan.z), true);
+          patrolCurve.getPointAt(patrolU, tmpPatrolPos);
+          patrolCurve.getTangentAt(patrolU, tmpPatrolTan);
+          mascot.root.position.copy(tmpPatrolPos);
+          mascot.setLocomotion(0, Math.atan2(tmpPatrolTan.x, tmpPatrolTan.z), true);
         } else {
           const prevU = patrolU;
           patrolU = (patrolU + dt * 0.036) % 1;
           if (patrolU < prevU) {
             buildNewPatrolLoop();
           }
-          const pos = patrolCurve.getPointAt(patrolU);
-          const tan = patrolCurve.getTangentAt(patrolU);
-          mascot.root.position.copy(pos);
-          mascot.setLocomotion(1.0, Math.atan2(tan.x, tan.z), false);
+          patrolCurve.getPointAt(patrolU, tmpPatrolPos);
+          patrolCurve.getTangentAt(patrolU, tmpPatrolTan);
+          mascot.root.position.copy(tmpPatrolPos);
+          mascot.setLocomotion(1.0, Math.atan2(tmpPatrolTan.x, tmpPatrolTan.z), false);
 
           for (let i = 0; i < patrolStopAngles.length; i++) {
             if (i !== lastPausedIdx && Math.abs(patrolU - patrolStopAngles[i].u) < 0.012) {
@@ -1102,8 +1128,9 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
         fishingLine.visible = p < 0.7;
 
         fishGroup.visible = true;
-        const fishTarget = mascot.root.position.clone().add(new THREE.Vector3(0, 0.85, 0));
-        fishGroup.position.lerpVectors(fishStartPos, fishTarget, Math.min(1, p * 1.15));
+        tmpFishTarget.copy(mascot.root.position);
+        tmpFishTarget.y += 0.85;
+        fishGroup.position.lerpVectors(fishStartPos, tmpFishTarget, Math.min(1, p * 1.15));
         fishGroup.position.y += Math.sin(p * Math.PI) * 1.45;
         fishGroup.rotation.set(p * 6.5, yaw, Math.sin(elapsed * 14) * 0.4);
         if (modeTimer <= 0) {
@@ -1111,43 +1138,43 @@ export function createSingleIslandDiorama(scene: THREE.Scene, modelBaseUrl: stri
           fishingLine.visible = false;
           mascot.setFishingState("none", 0);
           walkFromPos.copy(mascot.root.position);
-          const resumeTarget = patrolCurve.getPointAt(patrolU);
-          modeTimer = Math.max(1.0, walkFromPos.distanceTo(resumeTarget) / 1.85);
+          patrolCurve.getPointAt(patrolU, tmpPatrolPos);
+          modeTimer = Math.max(1.0, walkFromPos.distanceTo(tmpPatrolPos) / 1.85);
           totoroMode = "walk_back";
         }
       } else if (totoroMode === "walk_back") {
-        const resumeTarget = patrolCurve.getPointAt(patrolU);
-        const total = Math.max(0.8, walkFromPos.distanceTo(resumeTarget) / 1.85);
+        patrolCurve.getPointAt(patrolU, tmpPatrolPos);
+        const total = Math.max(0.8, walkFromPos.distanceTo(tmpPatrolPos) / 1.85);
         modeTimer -= dt;
         const p = THREE.MathUtils.clamp(1 - modeTimer / total, 0, 1);
-        mascot.root.position.lerpVectors(walkFromPos, resumeTarget, p);
-        const yaw = Math.atan2(resumeTarget.x - walkFromPos.x, resumeTarget.z - walkFromPos.z);
+        mascot.root.position.lerpVectors(walkFromPos, tmpPatrolPos, p);
+        const yaw = Math.atan2(tmpPatrolPos.x - walkFromPos.x, tmpPatrolPos.z - walkFromPos.z);
         mascot.setLocomotion(1.0, yaw, false);
         if (modeTimer <= 0) {
           totoroMode = "patrol";
         }
       }
 
-      // Sync curved fishing line geometry when visible
+      // Sync curved fishing line geometry in-place without allocating new BufferAttributes
       if (fishingLine.visible) {
         mascot.getRodTipWorldPos(rodTipPos);
         const endPos = bobberGroup.visible ? bobberGroup.position : fishGroup.position;
         const sag = totoroMode === "wait" ? 0.14 : 0.04;
-        const pts: THREE.Vector3[] = [];
+        const posAttr = fishingLine.geometry.attributes.position as THREE.BufferAttribute;
         for (let k = 0; k <= 5; k++) {
           const t = k / 5;
-          const pt = new THREE.Vector3().lerpVectors(rodTipPos, endPos, t);
-          pt.y -= Math.sin(t * Math.PI) * sag;
-          pts.push(pt);
+          tmpLinePt.lerpVectors(rodTipPos, endPos, t);
+          tmpLinePt.y -= Math.sin(t * Math.PI) * sag;
+          posAttr.setXYZ(k, tmpLinePt.x, tmpLinePt.y, tmpLinePt.z);
         }
-        fishingLine.geometry.setFromPoints(pts);
+        posAttr.needsUpdate = true;
       }
 
-      // Draw dotted patrol route along current closed loop (trailing segment lit up warmly!)
+      // Draw dotted patrol route along cached curve points (zero per-frame Vector3 allocations)
       const activeGlowCol = preset.isNight ? cGlowNight : cGlow;
       for (let i = 0; i < trailCount; i++) {
         const uDot = i / trailCount;
-        const pt = patrolCurve.getPointAt(uDot);
+        const pt = trailPoints[i];
         // How far behind Totoro is this dot? (0 = right under Totoro, 0.35 = trail tail)
         let behindDist = patrolU - uDot;
         if (behindDist < 0) behindDist += 1;

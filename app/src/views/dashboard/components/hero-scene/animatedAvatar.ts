@@ -50,8 +50,8 @@ interface ParsedAnimatedWebp {
   frames: WebpFrameMeta[];
 }
 
-const DEFAULT_FRAME_DUR_SEC = 0.042;
-const MIN_FRAME_DUR_SEC = 0.025;
+const DEFAULT_FRAME_DUR_SEC = 1 / 15;
+const MIN_FRAME_DUR_SEC = 1 / 15;
 const MAX_FRAME_DUR_SEC = 1.0;
 
 function inferMimeTypeFromUrl(url: string): string {
@@ -438,7 +438,7 @@ async function createWebpBitmapPlayer(
 export async function createAnimatedAvatarPlayer(
   candidates: AvatarLoadCandidate[],
   isCancelled: () => boolean,
-  outputSize = 300
+  outputSize = 224
 ): Promise<AnimatedAvatarPlayer | null> {
   for (const { url, useCors } of candidates) {
     if (isCancelled()) return null;

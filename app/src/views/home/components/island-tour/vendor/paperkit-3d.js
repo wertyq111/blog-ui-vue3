@@ -22,7 +22,7 @@ export { Spring, FlapSpring, windSway, WalkField };
  */
 export function paperTextures(renderer, { color = '#f6efe2', seed = 7, size = 512, unitsPerTile = 6, normalStrength = 2.5, fibres = 1, mottle = 0.05 } = {}) {
   const sheet = paperSheet({ size, color, seed, fibres, mottle });
-  const aniso = renderer.capabilities.getMaxAnisotropy();
+  const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const map = new THREE.CanvasTexture(sheet);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -1160,9 +1160,11 @@ void main() {
   vec2 texel = 1.0 / uRes;
   vec2 d = vUv - 0.5;
   float c = coc( vUv );
-  // the DOF pass output, with a tiny lateral chromatic aberration toward the frame edges
+  // Blend full-res rtScene (tSharp) for in-focus pixels with half-res DOF output (tColor) for blurred pixels
   vec2 ca = d * dot( d, d ) * 4.0 * uLens.w * texel;
-  vec3 col = vec3( texture2D( tColor, vUv + ca ).r, texture2D( tColor, vUv ).g, texture2D( tColor, vUv - ca ).b );
+  vec3 sharpCol = vec3( texture2D( tSharp, vUv + ca ).r, texture2D( tSharp, vUv ).g, texture2D( tSharp, vUv - ca ).b );
+  vec3 blurCol = vec3( texture2D( tColor, vUv + ca ).r, texture2D( tColor, vUv ).g, texture2D( tColor, vUv - ca ).b );
+  vec3 col = mix( sharpCol, blurCol, smoothstep( 0.5, 2.0, c ) );
   // inside the blur: average away the gather's residual sampling noise (the references' blur is creamy)
   if ( c > 2.0 ) {
     float rr = min( c * 0.18, 3.0 ); vec3 sm = col;
@@ -1239,7 +1241,8 @@ export class PaperPost {
     this.focus = new THREE.Vector3();
     renderer.toneMapping = THREE.NoToneMapping;
     const rtOpts = { type: THREE.HalfFloatType, colorSpace: THREE.LinearSRGBColorSpace };
-    this.rtScene = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, samples: 4 });
+    const samples = this.o.samples ?? 2;
+    this.rtScene = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, samples });
     this.rtScene.depthTexture = new THREE.DepthTexture(2, 2);
     this.rtDof = new THREE.WebGLRenderTarget(2, 2, rtOpts);
     const shared = {
@@ -1301,11 +1304,14 @@ export class PaperPost {
   }
   setSize(w, h) {
     const pr = this.renderer.getPixelRatio(), W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr));
-    this.rtScene.setSize(W, H); this.rtDof.setSize(W, H);
+    const dofScale = Math.min(1, Math.max(0.25, this.o.dofScale ?? 0.5));
+    const dW = Math.max(2, Math.round(W * dofScale)), dH = Math.max(2, Math.round(H * dofScale));
+    this.rtScene.setSize(W, H); this.rtDof.setSize(dW, dH);
     this.dof.uniforms.uRes.value.set(W, H);
     this.H = H; this.S = Math.min(W, H);   // the short side: a 9:16 frame blurs like a 16:9 one of the same width
-    // a big frame blurs over more pixels: more taps keep the blur smooth (recompiles once per size class)
-    const taps = Math.round(this.o.taps * Math.min(2.5, Math.max(1, this.S / 1080)));
+    // Keep tap count bounded on Retina screens; half-res DOF already widens each sample footprint
+    const maxTaps = this.o.maxTaps ?? this.o.taps;
+    const taps = Math.min(maxTaps, Math.round(this.o.taps * Math.min(1.5, Math.max(1, this.S / 1080))));
     if (this.dof.defines.TAPS !== taps) { this.dof.defines.TAPS = taps; this.dof.needsUpdate = true; }
   }
   render(time = 0) {

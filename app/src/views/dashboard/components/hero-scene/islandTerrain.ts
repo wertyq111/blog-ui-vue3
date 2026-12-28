@@ -47,14 +47,16 @@ function makeSandstoneCliffTextures(): {
   const w = 1024;
   const h = 256;
   const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
+  c.width = 512;
+  c.height = 128;
   const ctx = c.getContext("2d")!;
+  ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
 
   const b = document.createElement("canvas");
-  b.width = w;
-  b.height = h;
+  b.width = 512;
+  b.height = 128;
   const bCtx = b.getContext("2d")!;
+  bCtx.setTransform(0.5, 0, 0, 0.5, 0, 0);
 
   // Horizontal sandstone strata gradient (warm honey beige to wet coastal terracotta base)
   const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -127,9 +129,10 @@ function makeSandstoneCliffTextures(): {
 function makeSculptedMeadowTexture(): THREE.CanvasTexture {
   const s = 1024;
   const c = document.createElement("canvas");
-  c.width = s;
-  c.height = s;
+  c.width = 512;
+  c.height = 512;
   const ctx = c.getContext("2d")!;
+  ctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
 
   const grad = ctx.createRadialGradient(s * 0.5, s * 0.52, s * 0.08, s * 0.5, s * 0.5, s * 0.52);
   grad.addColorStop(0, "#9be082");

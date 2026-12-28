@@ -440,10 +440,12 @@ export function createSkyClock(): SkyClockHandle {
   // ==========================================
   // 7. Mother-of-Pearl Dial + 3D Metallic Hour Indices + Filigree Hands + Domed Glass
   // ==========================================
+  const DIAL_LOGICAL = 1024;
   const dialCanvas = document.createElement("canvas");
-  dialCanvas.width = 1024;
-  dialCanvas.height = 1024;
+  dialCanvas.width = 512;
+  dialCanvas.height = 512;
   const dialCtx = dialCanvas.getContext("2d")!;
+  dialCtx.setTransform(0.5, 0, 0, 0.5, 0, 0);
   const dialTex = new THREE.CanvasTexture(dialCanvas);
   dialTex.colorSpace = THREE.SRGBColorSpace;
   dialTex.anisotropy = 4;
@@ -592,14 +594,16 @@ export function createSkyClock(): SkyClockHandle {
 
   // D. Rain / HeavyRain: crystal water beads & falling droplets
   const rainDropsGroup = new THREE.Group();
+  // Avoid transmission > 0 so Three.js does not allocate a full-screen transmission RenderTarget and double-render the scene
   const pearlMat = new THREE.MeshPhysicalMaterial({
     color: "#9ce0ff",
     emissive: new THREE.Color("#4db8ff"),
     emissiveIntensity: 0.35,
     roughness: 0.08,
-    transmission: 0.4,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.82,
   });
   const pearls: { mesh: THREE.Mesh; x: number; phase: number; speed: number }[] = [];
   const pearlGeo = new THREE.SphereGeometry(0.052, 10, 10);
@@ -755,10 +759,11 @@ export function createSkyClock(): SkyClockHandle {
   let pulseTimer = 0;
   let sparkTimer = 0;
   let flashBoost = 0;
+  const tzOffsetMs = new Date().getTimezoneOffset() * 60_000;
 
   function redrawDial(preset: WeatherPreset, hhmm: string) {
-    const w = dialCanvas.width;
-    const h = dialCanvas.height;
+    const w = DIAL_LOGICAL;
+    const h = DIAL_LOGICAL;
     const cx = w / 2;
     const cy = h / 2;
     dialCtx.clearRect(0, 0, w, h);
@@ -870,19 +875,18 @@ export function createSkyClock(): SkyClockHandle {
   function refreshSparks() {
     for (let s = 0; s < sparkLines.length; s++) {
       const baseAngle = Math.random() * Math.PI * 2;
-      const pts: THREE.Vector3[] = [];
+      const posAttr = sparkLines[s].geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < 6; i++) {
         const a = baseAngle + i * 0.17;
         const jitterR = effectRadius + 0.04 + (i % 2 === 0 ? 0.18 : -0.05) + Math.random() * 0.14;
-        pts.push(
-          new THREE.Vector3(
-            Math.cos(a) * jitterR,
-            Math.sin(a) * jitterR,
-            0.06 + (Math.random() - 0.5) * 0.08
-          )
+        posAttr.setXYZ(
+          i,
+          Math.cos(a) * jitterR,
+          Math.sin(a) * jitterR,
+          0.06 + (Math.random() - 0.5) * 0.08
         );
       }
-      sparkLines[s].geometry.setFromPoints(pts);
+      posAttr.needsUpdate = true;
     }
   }
 
@@ -945,16 +949,19 @@ export function createSkyClock(): SkyClockHandle {
         Math.sin(elapsed * (1.6 + preset.windStrength * 3.8)) * (0.28 + preset.windStrength * 0.55);
       pendantPivot.rotation.z = Math.sin(elapsed * 1.8) * (0.045 + preset.windStrength * 0.08);
 
-      // Real-time filigree watch hands & dial minute text
-      const now = new Date();
-      const secs = now.getSeconds() + now.getMilliseconds() / 1000;
-      const mins = now.getMinutes() + secs / 60;
-      const hrs = (now.getHours() % 12) + mins / 60;
+      // Real-time filigree watch hands & dial minute text (avoid per-frame Date allocation)
+      const nowMs = Date.now();
+      const localDaySec = (((nowMs - tzOffsetMs) / 1000) % 86400 + 86400) % 86400;
+      const secs = localDaySec % 60;
+      const mins = (localDaySec / 60) % 60;
+      const hrs = (localDaySec / 3600) % 12;
       hourPivot.rotation.z = -(hrs / 12) * Math.PI * 2;
       minPivot.rotation.z = -(mins / 60) * Math.PI * 2;
       secPivot.rotation.z = -(secs / 60) * Math.PI * 2;
 
-      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const curH = Math.floor(localDaySec / 3600);
+      const curM = Math.floor((localDaySec % 3600) / 60);
+      const hhmm = `${curH < 10 ? "0" : ""}${curH}:${curM < 10 ? "0" : ""}${curM}`;
       if (hhmm !== lastMinuteKey && currentPreset) {
         lastMinuteKey = hhmm;
         redrawDial(currentPreset, hhmm);

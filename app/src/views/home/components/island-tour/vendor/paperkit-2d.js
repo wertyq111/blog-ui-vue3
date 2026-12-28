@@ -1140,3 +1140,14 @@ export function deckShadow2D(g, proj, { x0, x1, z0, z1, heightAt = () => 0, rise
   for (let i = strips; i >= 0; i--) { const u = x0 + (x1 - x0) * i / strips, h = hAt(u), [px, py] = proj(u + h * sx, 0, z1 + h * sz + full(u) * shift); g.lineTo(px, py); }
   g.closePath(); g.fill(); g.restore();
 }
+
+/** Release reusable 2D scratch canvases so large CPU backing stores are freed after world construction. */
+export function releaseScratchCanvases() {
+  for (let i = 0; i < _scr.length; i++) {
+    if (_scr[i]) {
+      _scr[i].width = 0;
+      _scr[i].height = 0;
+    }
+  }
+  _scr.length = 0;
+}

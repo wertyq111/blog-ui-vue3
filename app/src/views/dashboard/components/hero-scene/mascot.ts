@@ -62,14 +62,14 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
 
   const plushHandles: FluffyPlushHandle[] = [];
 
-  // 1. Unified seamless Totoro body (28-shell Cloud-Fur + integrated cream belly & grey chevrons + smooth fur-free face)
+  // 1. Unified seamless Totoro body (16-shell Cloud-Fur + integrated cream belly & grey chevrons + smooth fur-free face)
   const bodyGeo = makeTotoroBodyGeo(0.78, 1.66, 0.86);
   const mainBody = createFluffyPlushMesh(bodyGeo, {
     baseColor: "#8a8f93",
     rootColor: "#575c62",
     tipColor: "#c0c6ca",
     rimColor: "#e6edf2",
-    shells: 28,
+    shells: 16,
     furLength: 0.185,
     density: 38.0,
     droop: 0.022,
@@ -81,7 +81,7 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
   bodyGroup.add(mainBody.group);
   plushHandles.push(mainBody);
 
-  // 2. Twin tall pointed Totoro ears (16 plush shells each)
+  // 2. Twin tall pointed Totoro ears (10 plush shells each)
   const earGeo = makePointedEarGeo(0.15, 0.56);
   const leftEarPivot = new THREE.Group();
   leftEarPivot.position.set(-0.3, 1.48, 0.02);
@@ -91,7 +91,7 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
     rootColor: "#575c62",
     tipColor: "#c4cacf",
     rimColor: "#e6edf2",
-    shells: 16,
+    shells: 10,
     furLength: 0.11,
     density: 42.0,
     droop: 0.012,
@@ -108,7 +108,7 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
     rootColor: "#575c62",
     tipColor: "#c4cacf",
     rimColor: "#e6edf2",
-    shells: 16,
+    shells: 10,
     furLength: 0.11,
     density: 42.0,
     droop: 0.012,
@@ -118,7 +118,7 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
   plushHandles.push(rightEarPlush);
   bodyGroup.add(leftEarPivot, rightEarPivot);
 
-  // 3. Neater tucked bushy Totoro tail (16 shells hugging lower back cleanly)
+  // 3. Neater tucked bushy Totoro tail (10 shells hugging lower back cleanly)
   const tailGeo = new THREE.SphereGeometry(0.24, 20, 16);
   tailGeo.scale(0.85, 0.88, 1.25);
   const tailPivot = new THREE.Group();
@@ -129,7 +129,7 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
     rootColor: "#51565b",
     tipColor: "#bcc2c7",
     rimColor: "#e0e7ec",
-    shells: 16,
+    shells: 10,
     furLength: 0.1,
     density: 40.0,
     droop: 0.015,
@@ -148,7 +148,7 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
     baseColor: "#8a8f93",
     rootColor: "#575c62",
     tipColor: "#bfc5c9",
-    shells: 14,
+    shells: 8,
     furLength: 0.085,
     density: 44.0,
     renderOrderBase: 52,
@@ -165,7 +165,7 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
     baseColor: "#8a8f93",
     rootColor: "#575c62",
     tipColor: "#bfc5c9",
-    shells: 14,
+    shells: 8,
     furLength: 0.085,
     density: 44.0,
     renderOrderBase: 52,
@@ -465,7 +465,19 @@ export function createTotoroMascot(modelBaseUrl: string): MascotHandle {
   rightArmPivot.add(rodPivot);
 
   new GLTFLoader().load(`${modelBaseUrl}fishing-rod.glb`, (gltf) => {
-    if (disposed) return;
+    if (disposed) {
+      gltf.scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : mesh.material
+            ? [mesh.material]
+            : [];
+        for (const m of mats) m.dispose();
+      });
+      return;
+    }
     const model = gltf.scene;
     model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
