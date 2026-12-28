@@ -145,62 +145,71 @@
           <template v-else>
             <article class="stats-kpi-card stats-kpi-card--teal">
               <div class="stats-kpi-card__head">
-                <span class="stats-kpi-card__label">区间总资讯量</span>
-                <span class="stats-kpi-card__badge stats-kpi-card__badge--teal">TOTAL</span>
+                <span class="stats-kpi-card__label">区间中文总量</span>
+                <span class="stats-kpi-card__badge stats-kpi-card__badge--teal">CN TOTAL</span>
               </div>
               <div class="stats-kpi-card__value">
-                {{ summary ? summary.total_sum.toLocaleString() : "--" }}
+                {{ summary ? summary.cn_total_sum.toLocaleString() : "--" }}
               </div>
               <div class="stats-kpi-card__sub">
-                日均 {{ summary ? formatAvg(summary.daily_avg_total) : "--" }} 篇 · 近
+                日均 {{ summary ? formatAvg(summary.daily_avg_cn_total) : "--" }} 篇 · 近
                 {{ summary?.days ?? selectedDays }} 天
               </div>
             </article>
 
             <article class="stats-kpi-card stats-kpi-card--amber">
               <div class="stats-kpi-card__head">
-                <span class="stats-kpi-card__label">区间 API 资讯量</span>
-                <span class="stats-kpi-card__badge stats-kpi-card__badge--amber">API</span>
+                <span class="stats-kpi-card__label">区间中文 API 量</span>
+                <span class="stats-kpi-card__badge stats-kpi-card__badge--amber">CN API</span>
               </div>
               <div class="stats-kpi-card__value">
-                {{ summary ? summary.api_sum.toLocaleString() : "--" }}
+                {{ summary ? summary.cn_api_sum.toLocaleString() : "--" }}
               </div>
               <div class="stats-kpi-card__sub">
-                日均 {{ summary ? formatAvg(summary.daily_avg_api) : "--" }} 篇 · 自动推送入库
-              </div>
-            </article>
-
-            <article class="stats-kpi-card stats-kpi-card--leaf">
-              <div class="stats-kpi-card__head">
-                <span class="stats-kpi-card__label">API 资讯占比</span>
-                <span class="stats-kpi-card__badge stats-kpi-card__badge--leaf">RATIO</span>
-              </div>
-              <div class="stats-kpi-card__value">
-                {{ summary ? `${summary.api_ratio.toFixed(2)}%` : "--" }}
-              </div>
-              <div class="stats-kpi-card__sub">
-                当前口径：{{ currentStatusLabel }}
+                日均 {{ summary ? formatAvg(summary.daily_avg_cn_api) : "--" }} 篇 · 中文 API 占比
+                {{ summary ? `${summary.cn_api_ratio.toFixed(2)}%` : "--" }}
               </div>
             </article>
 
             <article class="stats-kpi-card stats-kpi-card--sky">
               <div class="stats-kpi-card__head">
+                <span class="stats-kpi-card__label">区间英文总量</span>
+                <span class="stats-kpi-card__badge stats-kpi-card__badge--sky">EN TOTAL</span>
+              </div>
+              <div class="stats-kpi-card__value">
+                {{ summary ? summary.en_total_sum.toLocaleString() : "--" }}
+              </div>
+              <div class="stats-kpi-card__sub">
+                日均 {{ summary ? formatAvg(summary.daily_avg_en_total) : "--" }} 篇 · 近
+                {{ summary?.days ?? selectedDays }} 天
+              </div>
+            </article>
+
+            <article class="stats-kpi-card stats-kpi-card--leaf">
+              <div class="stats-kpi-card__head">
                 <span class="stats-kpi-card__label">最新单日资讯量</span>
-                <span class="stats-kpi-card__badge stats-kpi-card__badge--sky">总计 / API</span>
+                <span class="stats-kpi-card__badge stats-kpi-card__badge--leaf">中 / API / 英</span>
               </div>
               <div class="stats-kpi-card__value stats-kpi-card__value--split">
                 <template v-if="summary">
-                  <span>{{ summary.latest_day.total_count.toLocaleString() }}</span>
+                  <span class="stats-kpi-card__num-cn">
+                    {{ summary.latest_day.cn_total_count.toLocaleString() }}
+                  </span>
                   <span class="stats-kpi-card__slash">/</span>
-                  <span class="stats-kpi-card__accent">
-                    {{ summary.latest_day.api_count.toLocaleString() }}
+                  <span class="stats-kpi-card__num-api">
+                    {{ summary.latest_day.cn_api_count.toLocaleString() }}
+                  </span>
+                  <span class="stats-kpi-card__slash">/</span>
+                  <span class="stats-kpi-card__num-en">
+                    {{ summary.latest_day.en_total_count.toLocaleString() }}
                   </span>
                 </template>
                 <template v-else>--</template>
               </div>
               <div class="stats-kpi-card__sub">
                 <template v-if="summary">
-                  {{ summary.latest_day.date }} · API 占比 {{ summary.latest_day.api_ratio.toFixed(2) }}%
+                  {{ summary.latest_day.date }} · 中文 API 占比
+                  {{ summary.latest_day.cn_api_ratio.toFixed(2) }}%
                 </template>
                 <template v-else>等待加载最新日度数据</template>
               </div>
@@ -305,11 +314,6 @@ const availableDays = computed<PublicStatsDays[]>(() => {
 const availableStatuses = computed<PublicStatsStatusOption[]>(() => {
   const supported = activeBoardMeta.value?.supported_statuses;
   return supported && supported.length ? supported : FALLBACK_STATUSES;
-});
-
-const currentStatusLabel = computed<string>(() => {
-  const found = availableStatuses.value.find((item) => item.value === selectedStatus.value);
-  return found?.label || (selectedStatus.value === "active" ? "仅已激活" : "全部入库");
 });
 
 const summary = computed(() => boardData.value?.summary ?? null);
@@ -471,7 +475,7 @@ onUnmounted(() => {
   --stats-accent-teal: #11a89b;
   --stats-accent-amber: #d97634;
   --stats-accent-leaf: #5da62a;
-  --stats-accent-sky: #3d84d6;
+  --stats-accent-sky: #4a8af4;
 
   width: 100%;
   min-height: 100vh;
@@ -508,7 +512,7 @@ onUnmounted(() => {
   --stats-accent-teal: #5ce1d6;
   --stats-accent-amber: #fbbf67;
   --stats-accent-leaf: #8fe36d;
-  --stats-accent-sky: #84b8ff;
+  --stats-accent-sky: #93c5fd;
 
   color: var(--ai-text);
   background: linear-gradient(180deg, #151e3f 0%, #1c294b 55%, #172138 100%);
@@ -838,18 +842,28 @@ onUnmounted(() => {
 
 .stats-kpi-card__value--split {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
+  font-size: 26px;
 }
 
 .stats-kpi-card__slash {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   color: var(--ai-text-3);
 }
 
-.stats-kpi-card__accent {
+.stats-kpi-card__num-cn {
+  color: var(--stats-accent-teal);
+}
+
+.stats-kpi-card__num-api {
   color: var(--stats-accent-amber);
+}
+
+.stats-kpi-card__num-en {
+  color: var(--stats-accent-sky);
 }
 
 .stats-kpi-card__sub {

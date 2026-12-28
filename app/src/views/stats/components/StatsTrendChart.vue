@@ -1,14 +1,14 @@
-<!-- 公开数据统计：双曲线趋势图卡片 -->
+<!-- 公开数据统计：三曲线趋势图卡片 -->
 <template>
   <section class="stats-chart-card">
     <div class="stats-chart-card__head">
       <div class="stats-chart-card__title-group">
-        <h2 class="stats-chart-card__title">每日总资讯量 vs API 资讯量趋势</h2>
+        <h2 class="stats-chart-card__title">化工头条每日资讯量统计</h2>
         <p class="stats-chart-card__sub">
           <template v-if="startDate && endDate">
             统计区间：{{ startDate }} ~ {{ endDate }} · 点击图例可显隐对应曲线
           </template>
-          <template v-else>点击上方图例可显隐对应曲线，悬浮查看每日明细与占比</template>
+          <template v-else>点击上方图例可显隐对应曲线，悬浮查看每日中英文明细与占比</template>
         </p>
       </div>
       <div v-if="updatedAt && !loading && !errorMessage" class="stats-chart-card__updated">
@@ -68,8 +68,9 @@ const emit = defineEmits<{
   retry: [];
 }>();
 
-const TOTAL_SERIES_NAME = "每日总资讯量";
-const API_SERIES_NAME = "每日 API 资讯量";
+const CN_TOTAL_SERIES_NAME = "中文总量";
+const CN_API_SERIES_NAME = "中文 API 量";
+const EN_TOTAL_SERIES_NAME = "英文总量";
 
 function buildTickSet(length: number): Set<number> {
   const indices = new Set<number>();
@@ -99,12 +100,15 @@ const chartOptions = computed(() => {
 
   const palette = night
     ? {
-        totalLine: "#5ce1d6",
-        totalAreaTop: "rgba(92, 225, 214, 0.28)",
-        totalAreaBottom: "rgba(92, 225, 214, 0.02)",
-        apiLine: "#fbbf67",
-        apiAreaTop: "rgba(251, 191, 103, 0.26)",
-        apiAreaBottom: "rgba(251, 191, 103, 0.02)",
+        cnTotalLine: "#5ce1d6",
+        cnTotalAreaTop: "rgba(92, 225, 214, 0.26)",
+        cnTotalAreaBottom: "rgba(92, 225, 214, 0.02)",
+        cnApiLine: "#fbbf67",
+        cnApiAreaTop: "rgba(251, 191, 103, 0.24)",
+        cnApiAreaBottom: "rgba(251, 191, 103, 0.02)",
+        enTotalLine: "#93c5fd",
+        enTotalAreaTop: "rgba(147, 197, 253, 0.24)",
+        enTotalAreaBottom: "rgba(147, 197, 253, 0.02)",
         axisLabel: "#a9b3d8",
         splitLine: "rgba(165, 180, 252, 0.14)",
         axisPointer: "rgba(165, 180, 252, 0.45)",
@@ -116,12 +120,15 @@ const chartOptions = computed(() => {
         pointFill: "#182342",
       }
     : {
-        totalLine: "#19c8b9",
-        totalAreaTop: "rgba(25, 200, 185, 0.30)",
-        totalAreaBottom: "rgba(25, 200, 185, 0.02)",
-        apiLine: "#f08c4b",
-        apiAreaTop: "rgba(240, 140, 75, 0.26)",
-        apiAreaBottom: "rgba(240, 140, 75, 0.02)",
+        cnTotalLine: "#19c8b9",
+        cnTotalAreaTop: "rgba(25, 200, 185, 0.28)",
+        cnTotalAreaBottom: "rgba(25, 200, 185, 0.02)",
+        cnApiLine: "#f08c4b",
+        cnApiAreaTop: "rgba(240, 140, 75, 0.24)",
+        cnApiAreaBottom: "rgba(240, 140, 75, 0.02)",
+        enTotalLine: "#4a8af4",
+        enTotalAreaTop: "rgba(74, 138, 244, 0.24)",
+        enTotalAreaBottom: "rgba(74, 138, 244, 0.02)",
         axisLabel: "#8c7a62",
         splitLine: "#ece6d8",
         axisPointer: "rgba(121, 79, 39, 0.28)",
@@ -150,7 +157,7 @@ const chartOptions = computed(() => {
         fontSize: 12,
         fontWeight: 700,
       },
-      data: [TOTAL_SERIES_NAME, API_SERIES_NAME],
+      data: [CN_TOTAL_SERIES_NAME, CN_API_SERIES_NAME, EN_TOTAL_SERIES_NAME],
     },
     tooltip: {
       trigger: "axis",
@@ -180,24 +187,28 @@ const chartOptions = computed(() => {
           return "";
         }
 
-        const ratio =
-          row.total_count > 0
-            ? ((row.api_count / row.total_count) * 100).toFixed(2)
-            : Number(row.api_ratio ?? 0).toFixed(2);
+        const cnRatio =
+          row.cn_total_count > 0
+            ? ((row.cn_api_count / row.cn_total_count) * 100).toFixed(2)
+            : Number(row.cn_api_ratio ?? 0).toFixed(2);
 
         return [
           `<div style="font-weight:800;margin-bottom:6px;font-size:13px;">${row.date}</div>`,
           `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:4px;">`,
-          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.totalLine};display:inline-block;"></span>${TOTAL_SERIES_NAME}</span>`,
-          `<b>${row.total_count.toLocaleString()}</b>`,
+          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.cnTotalLine};display:inline-block;"></span>${CN_TOTAL_SERIES_NAME}</span>`,
+          `<b>${row.cn_total_count.toLocaleString()}</b>`,
+          `</div>`,
+          `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:4px;">`,
+          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.cnApiLine};display:inline-block;"></span>${CN_API_SERIES_NAME}</span>`,
+          `<b>${row.cn_api_count.toLocaleString()}</b>`,
           `</div>`,
           `<div style="display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:6px;">`,
-          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.apiLine};display:inline-block;"></span>${API_SERIES_NAME}</span>`,
-          `<b>${row.api_count.toLocaleString()}</b>`,
+          `<span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:${palette.enTotalLine};display:inline-block;"></span>${EN_TOTAL_SERIES_NAME}</span>`,
+          `<b>${row.en_total_count.toLocaleString()}</b>`,
           `</div>`,
           `<div style="padding-top:6px;border-top:1px dashed ${palette.tooltipBorder};display:flex;align-items:center;justify-content:space-between;gap:18px;color:${palette.tooltipSub};">`,
-          `<span>当日 API 占比</span>`,
-          `<b style="color:${palette.tooltipText};">${ratio}%</b>`,
+          `<span>当日中文 API 占比</span>`,
+          `<b style="color:${palette.tooltipText};">${cnRatio}%</b>`,
           `</div>`,
         ].join("");
       },
@@ -237,18 +248,18 @@ const chartOptions = computed(() => {
     },
     series: [
       {
-        name: TOTAL_SERIES_NAME,
+        name: CN_TOTAL_SERIES_NAME,
         type: "line",
         smooth: 0.35,
         showSymbol: rows.length <= 7,
         symbol: "circle",
         symbolSize: 6,
         lineStyle: {
-          color: palette.totalLine,
+          color: palette.cnTotalLine,
           width: 2.8,
         },
         itemStyle: {
-          color: palette.totalLine,
+          color: palette.cnTotalLine,
           borderColor: palette.pointFill,
           borderWidth: 2,
         },
@@ -260,27 +271,27 @@ const chartOptions = computed(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: palette.totalAreaTop },
-              { offset: 1, color: palette.totalAreaBottom },
+              { offset: 0, color: palette.cnTotalAreaTop },
+              { offset: 1, color: palette.cnTotalAreaBottom },
             ],
           },
         },
         emphasis: { focus: "series" },
-        data: rows.map((item) => item.total_count),
+        data: rows.map((item) => item.cn_total_count),
       },
       {
-        name: API_SERIES_NAME,
+        name: CN_API_SERIES_NAME,
         type: "line",
         smooth: 0.35,
         showSymbol: rows.length <= 7,
         symbol: "circle",
         symbolSize: 6,
         lineStyle: {
-          color: palette.apiLine,
+          color: palette.cnApiLine,
           width: 2.8,
         },
         itemStyle: {
-          color: palette.apiLine,
+          color: palette.cnApiLine,
           borderColor: palette.pointFill,
           borderWidth: 2,
         },
@@ -292,13 +303,45 @@ const chartOptions = computed(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: palette.apiAreaTop },
-              { offset: 1, color: palette.apiAreaBottom },
+              { offset: 0, color: palette.cnApiAreaTop },
+              { offset: 1, color: palette.cnApiAreaBottom },
             ],
           },
         },
         emphasis: { focus: "series" },
-        data: rows.map((item) => item.api_count),
+        data: rows.map((item) => item.cn_api_count),
+      },
+      {
+        name: EN_TOTAL_SERIES_NAME,
+        type: "line",
+        smooth: 0.35,
+        showSymbol: rows.length <= 7,
+        symbol: "circle",
+        symbolSize: 6,
+        lineStyle: {
+          color: palette.enTotalLine,
+          width: 2.8,
+        },
+        itemStyle: {
+          color: palette.enTotalLine,
+          borderColor: palette.pointFill,
+          borderWidth: 2,
+        },
+        areaStyle: {
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: palette.enTotalAreaTop },
+              { offset: 1, color: palette.enTotalAreaBottom },
+            ],
+          },
+        },
+        emphasis: { focus: "series" },
+        data: rows.map((item) => item.en_total_count),
       },
     ],
   };
