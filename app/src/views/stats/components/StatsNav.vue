@@ -32,6 +32,10 @@
             <span class="stats-nav__link-finger"></span>
             <span class="stats-nav__link-text">数据统计</span>
           </router-link>
+          <router-link class="stats-nav__link" to="/radar">
+            <span class="stats-nav__link-finger"></span>
+            <span class="stats-nav__link-text">获客雷达</span>
+          </router-link>
         </nav>
       </div>
 
@@ -42,6 +46,9 @@
           <router-link class="stats-nav__mobile-pill" to="/" aria-label="首页">首页</router-link>
           <router-link class="stats-nav__mobile-pill" to="/docs" aria-label="开发文档">
             文档
+          </router-link>
+          <router-link class="stats-nav__mobile-pill" to="/radar" aria-label="获客雷达">
+            雷达
           </router-link>
         </div>
 

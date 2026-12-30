@@ -83,8 +83,8 @@ const head = computed(() =>
 
 .modules-pocket {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
 }
 
 // 动森经典背包格子道具卡片
@@ -201,10 +201,23 @@ const head = computed(() =>
 .pocket-slot--yellow { .pocket-slot-ico-wrap { background: #fff8d6; } }
 .pocket-slot--teal { .pocket-slot-ico-wrap { background: #e3faf2; } }
 .pocket-slot--orange { .pocket-slot-ico-wrap { background: #ffebd6; } }
+.pocket-slot--green { .pocket-slot-ico-wrap { background: #e8f8df; } }
+
+@media (max-width: 1200px) {
+  .modules-pocket {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 
 @media (max-width: 900px) {
   .modules-pocket {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .modules-pocket {
+    grid-template-columns: 1fr;
   }
 }
 </style>

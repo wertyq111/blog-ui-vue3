@@ -152,7 +152,9 @@ const goTo = (path: string) => {
   router.push(isLoggedIn.value ? path : "/login");
 };
 
-const handleModuleClick = (mod: HomeModule) => goTo(mod.path);
+const handleModuleClick = (mod: HomeModule) => {
+  router.push(mod.public || isLoggedIn.value ? mod.path : "/login");
+};
 
 </script>
 

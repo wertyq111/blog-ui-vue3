@@ -59,6 +59,20 @@ export const constantRoutes: RouteRecordRaw[] = [
     meta: { hidden: true, public: true },
   },
 
+  // 公开获客雷达中心页（匿名可访问，不需要 Layout 包裹）
+  {
+    path: "/radar",
+    name: "PublicRadar",
+    component: () => import("@/views/radar/index.vue"),
+    meta: { hidden: true, public: true },
+  },
+  {
+    path: "/radar/:source([a-z0-9-]+)",
+    name: "PublicRadarSource",
+    component: () => import("@/views/radar/index.vue"),
+    meta: { hidden: true, public: true },
+  },
+
   {
     path: "/:pathMatch(.*)*",
     name: "PathCatchAll",

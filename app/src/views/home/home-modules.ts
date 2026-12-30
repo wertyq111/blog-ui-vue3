@@ -7,6 +7,7 @@ export interface HomeModule {
   sub: string;
   icon: string;
   path: string;
+  public?: boolean;
 }
 
 export const homeModules: HomeModule[] = [
@@ -45,5 +46,15 @@ export const homeModules: HomeModule[] = [
     sub: "平台自动化脚本",
     icon: "M16 18l6-6-6-6M8 6l-6 6 6 6",
     path: "/develop/platform-script",
+  },
+  {
+    key: "radar",
+    color: "green",
+    tag: "RADAR",
+    title: "获客雷达",
+    sub: "B2B 线索 · 外呼作战卡",
+    icon: "M12 2a10 10 0 1 0 10 10M12 6a6 6 0 1 0 6 6M12 10a2 2 0 1 0 2 2M12 12l7-7",
+    path: "/radar",
+    public: true,
   },
 ];

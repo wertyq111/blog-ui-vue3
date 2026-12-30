@@ -41,6 +41,10 @@
         <span class="nav-link-finger"></span>
         <span class="nav-link-text">数据统计</span>
       </router-link>
+      <router-link class="nav-link" to="/radar">
+        <span class="nav-link-finger"></span>
+        <span class="nav-link-text">获客雷达</span>
+      </router-link>
     </div>
     <div class="nav-spacer"></div>
 
@@ -89,10 +93,11 @@
       </span>
     </button>
 
-    <!-- 移动端（≤900px 隐藏 .nav-links 时）顶栏保留紧凑文档与统计入口 -->
+    <!-- 移动端（≤900px 隐藏 .nav-links 时）顶栏保留紧凑文档、统计与雷达入口 -->
     <div class="nav-mobile-links">
       <router-link class="nav-mobile-docs" to="/docs" aria-label="开发文档">文档</router-link>
       <router-link class="nav-mobile-docs" to="/stats" aria-label="数据统计">统计</router-link>
+      <router-link class="nav-mobile-docs" to="/radar" aria-label="获客雷达">雷达</router-link>
     </div>
 
     <router-link v-if="!loggedIn" class="btn-ai btn-ai-sm btn-ai-primary" to="/login">

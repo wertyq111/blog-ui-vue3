@@ -15,6 +15,7 @@
 import { computed } from "vue";
 import { PLATFORM_SCRIPT_GLYPHS } from "@/constants/animal-glyphs/platform-script";
 import { PERSONA_SCENE_GLYPHS } from "@/constants/animal-glyphs/persona-scene";
+import { LEAD_RADAR_GLYPHS } from "@/constants/animal-glyphs/lead-radar";
 
 defineOptions({ name: "AnimalMenuIcon" });
 
@@ -524,6 +525,9 @@ const GLYPH_DATABASE: Record<string, string> = {
 
   // 个人中心场景切换图标（由 @/constants/animal-glyphs/persona-scene 模块化维护）
   ...PERSONA_SCENE_GLYPHS,
+
+  // 获客雷达专属动森图标（由 @/constants/animal-glyphs/lead-radar 模块化维护）
+  ...LEAD_RADAR_GLYPHS,
 };
 
 const glyph = computed<string>(() => GLYPH_DATABASE[props.name] || "");

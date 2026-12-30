@@ -53,6 +53,10 @@
             <span class="docs-nav__link-finger"></span>
             <span class="docs-nav__link-text">数据统计</span>
           </router-link>
+          <router-link class="docs-nav__link" to="/radar">
+            <span class="docs-nav__link-finger"></span>
+            <span class="docs-nav__link-text">获客雷达</span>
+          </router-link>
         </nav>
       </div>
 
@@ -122,9 +126,14 @@
           </span>
         </button>
 
-        <router-link class="docs-nav__mobile-stats" to="/stats" aria-label="数据统计">
-          统计
-        </router-link>
+        <div class="docs-nav__mobile-links">
+          <router-link class="docs-nav__mobile-stats" to="/stats" aria-label="数据统计">
+            统计
+          </router-link>
+          <router-link class="docs-nav__mobile-stats" to="/radar" aria-label="获客雷达">
+            雷达
+          </router-link>
+        </div>
 
         <router-link v-if="!loggedIn" class="docs-nav__cta" to="/login">
           <span class="docs-nav__cta-full">办理登岛 ✈️</span>
@@ -408,8 +417,14 @@ const emit = defineEmits<{
   display: none;
 }
 
-.docs-nav__mobile-stats {
+.docs-nav__mobile-links {
   display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.docs-nav__mobile-stats {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 6px 10px;
@@ -509,7 +524,7 @@ const emit = defineEmits<{
     display: inline-flex;
   }
 
-  .docs-nav__mobile-stats {
+  .docs-nav__mobile-links {
     display: inline-flex;
   }
 

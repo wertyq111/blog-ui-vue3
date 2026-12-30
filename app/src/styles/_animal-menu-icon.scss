@@ -108,3 +108,10 @@
 .scene-dial__btn:hover .amico {
   @include amico-play;
 }
+.radar-kpi-card:hover .amico,
+.radar-contact-item:hover .amico,
+.radar-warn-banner:hover .amico,
+.radar-action-btn:hover .amico,
+.radar-float-btn:hover .amico {
+  @include amico-play;
+}
