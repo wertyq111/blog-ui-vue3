@@ -32,14 +32,17 @@
       </div>
     </div>
 
+    <SnapshotPanel v-if="hasPerm('radar:report')" @synced="refreshKey++" />
     <div class="lead-radar-embed-wrap">
-      <PublicRadarPage ref="radarPageRef" embedded />
+      <PublicRadarPage :key="refreshKey" ref="radarPageRef" embedded />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { hasPerm } from "@/utils/auth";
+import SnapshotPanel from "./snapshot-panel.vue";
 import { useRoute, useRouter } from "vue-router";
 import { Button } from "animal-island-vue";
 import SystemIco from "@/components/AdminPage/SystemIco.vue";
@@ -47,6 +50,7 @@ import PublicRadarPage from "@/views/radar/index.vue";
 
 defineOptions({ name: "lead-acquisition-radar" });
 
+const refreshKey = ref(0);
 const route = useRoute();
 const router = useRouter();
 const radarPageRef = ref<InstanceType<typeof PublicRadarPage> | null>(null);

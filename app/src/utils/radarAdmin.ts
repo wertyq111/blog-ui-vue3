@@ -75,6 +75,8 @@ export const ACCOUNT_STATUS_META: Record<string, { label: string; tagType: Anima
 };
 
 export const TASK_MODE_LABELS: Record<string, string> = {
+  snapshot_replay: "离线回放",
+  pending_review: "待查复核",
   autonomous: "自主探索",
   material_reverse: "原料反推下游",
   product: "按产品定向",
