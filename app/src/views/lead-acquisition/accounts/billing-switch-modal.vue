@@ -56,12 +56,17 @@
         </div>
 
         <!-- 在途运行中个人任务 -->
-        <div v-if="inFlightTasks.length" class="lead-tasks-box lead-tasks-box--danger">
+        <div
+          v-if="targetOwner === 'company' && inFlightTasks.length"
+          class="lead-tasks-box lead-tasks-box--danger"
+        >
           <div class="lead-tasks-box__title">
             运行中 / 决策中的个人任务（{{ inFlightTasks.length }} 个，必须先暂停或等待结束）
           </div>
           <div class="lead-task-chips">
-            <AnimalTag v-for="tid in inFlightTasks" :key="tid" type="danger">{{ tid }}</AnimalTag>
+            <AnimalTag v-for="item in inFlightTasks" :key="item.key" type="danger">
+              {{ item.label }}
+            </AnimalTag>
           </div>
         </div>
 
@@ -74,7 +79,9 @@
             排队中 / 已暂停的个人任务（{{ waitingTasks.length }} 个）
           </div>
           <div class="lead-task-chips">
-            <AnimalTag v-for="tid in waitingTasks" :key="tid" type="warning">{{ tid }}</AnimalTag>
+            <AnimalTag v-for="item in waitingTasks" :key="item.key" type="warning">
+              {{ item.label }}
+            </AnimalTag>
           </div>
           <label class="lead-freeze-check">
             <input v-model="freezePersonalTasks" type="checkbox" />
@@ -125,7 +132,12 @@ import AdminAnimalModal from "@/components/AdminPage/AdminAnimalModal.vue";
 import AnimalTag from "@/components/AnimalTag/index.vue";
 import RadarAdminAPI from "@/api/radar/admin";
 import { message } from "@/utils/feedback";
-import { BILLING_BLOCKER_LABELS, getOwnerLabel, getOwnerTagType } from "@/utils/radarAdmin";
+import {
+  BILLING_BLOCKER_LABELS,
+  getOwnerLabel,
+  getOwnerTagType,
+  normalizeBlockingTaskRef,
+} from "@/utils/radarAdmin";
 import type {
   LeadRadarAccountOwner,
   RadarBillingPreflightResponse,
@@ -148,8 +160,16 @@ const submitting = ref(false);
 const preflight = ref<RadarBillingPreflightResponse | null>(null);
 const freezePersonalTasks = ref(false);
 
-const inFlightTasks = computed(() => preflight.value?.blocking_tasks?.in_flight ?? []);
-const waitingTasks = computed(() => preflight.value?.blocking_tasks?.waiting ?? []);
+const inFlightTasks = computed(() =>
+  (preflight.value?.blocking_tasks?.in_flight ?? []).map((item, idx) =>
+    normalizeBlockingTaskRef(item, idx)
+  )
+);
+const waitingTasks = computed(() =>
+  (preflight.value?.blocking_tasks?.waiting ?? []).map((item, idx) =>
+    normalizeBlockingTaskRef(item, idx)
+  )
+);
 
 const hardBlockers = computed(() =>
   (preflight.value?.blockers ?? []).filter((code) => code !== "personal_tasks_require_freeze")

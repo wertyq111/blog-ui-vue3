@@ -92,10 +92,23 @@ export interface RadarOwnerReadiness {
   counts?: Record<string, number>;
 }
 
+export interface RadarPersonalTaskBrief {
+  task_id: string;
+  run_id?: string | null;
+  status?: LeadRadarTaskStatus | string;
+  stage?: string | null;
+  owner_frozen?: boolean;
+  pause_requested?: boolean;
+  budget_used?: number;
+}
+
+export type RadarPersonalTaskRef = string | RadarPersonalTaskBrief;
+
 export interface RadarPersonalTasksSummary {
-  in_flight: string[];
-  queued: string[];
-  paused: string[];
+  in_flight: RadarPersonalTaskRef[];
+  queued: RadarPersonalTaskRef[];
+  paused: RadarPersonalTaskRef[];
+  frozen?: RadarPersonalTaskRef[];
 }
 
 export interface RadarDailyUsageStatus {
@@ -519,8 +532,8 @@ export interface RadarBillingPreflightResponse {
   can_switch: boolean;
   blockers: string[];
   blocking_tasks: {
-    in_flight: string[];
-    waiting: string[];
+    in_flight: RadarPersonalTaskRef[];
+    waiting: RadarPersonalTaskRef[];
   };
   company_readiness: RadarOwnerReadiness;
   current_settings: RadarBillingSettings;

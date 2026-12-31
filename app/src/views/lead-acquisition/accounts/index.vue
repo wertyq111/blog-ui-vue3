@@ -74,6 +74,9 @@
               在途个人任务：运行 {{ billing.personal_tasks?.in_flight?.length ?? 0 }} · 排队
               {{ billing.personal_tasks?.queued?.length ?? 0 }} · 暂停
               {{ billing.personal_tasks?.paused?.length ?? 0 }}
+              <template v-if="billing.personal_tasks?.frozen?.length">
+                · 已冻结 {{ billing.personal_tasks.frozen.length }}
+              </template>
             </div>
           </div>
 

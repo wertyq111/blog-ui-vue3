@@ -16,6 +16,7 @@ import type {
   LeadRadarTaskMode,
   LeadRadarTaskStatus,
   RadarAdminCapabilities,
+  RadarPersonalTaskRef,
   RadarUsageAggregate,
 } from "@/types/api/radar-admin";
 
@@ -524,4 +525,30 @@ export function getOwnerTypeOptionLabel(owner: LeadRadarAccountOwner): string {
 
 export function getAccountProviderOptionLabel(provider: LeadRadarAccountProvider): string {
   return ACCOUNT_PROVIDER_LABELS[provider] || provider;
+}
+
+/**
+ * 归一化 113 / 后端返回的阻塞任务条目（兼容字符串任务号与对象快照），确保稳定原始键与简洁可读标签
+ */
+export function normalizeBlockingTaskRef(
+  item: RadarPersonalTaskRef,
+  fallbackIndex = 0
+): { key: string; taskId: string; label: string } {
+  if (typeof item === "string") {
+    const clean = item.trim() || `task-${fallbackIndex}`;
+    return { key: clean, taskId: clean, label: clean };
+  }
+  const taskId = String(item?.task_id || item?.run_id || `task-${fallbackIndex}`).trim();
+  const parts = [taskId];
+  if (item?.status) {
+    parts.push(getTaskStatusMeta(item.status).label);
+  }
+  if (item?.stage && item.stage !== item.status) {
+    parts.push(item.stage);
+  }
+  return {
+    key: taskId,
+    taskId,
+    label: parts.join(" · "),
+  };
 }
