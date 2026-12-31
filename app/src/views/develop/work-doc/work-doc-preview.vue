@@ -125,7 +125,7 @@ import WorkDocAPI from "@/api/develop/work-doc";
 import type { WorkDocItem } from "@/types/api/work-doc";
 import AdminAnimalModal from "@/components/AdminPage/AdminAnimalModal.vue";
 import { useStyledHtmlPreview } from "@/composables/useStyledHtmlPreview";
-import { downloadFile } from "@/utils/download";
+import { buildDatedFileName, downloadFile } from "@/utils/download";
 
 const props = defineProps<{
   visible: boolean;
@@ -162,6 +162,7 @@ function toggleFullscreen(): void {
 }
 
 function closePreview(): void {
+  pendingPrint = false;
   revokeExport();
   emit("update:visible", false);
 }
@@ -217,6 +218,10 @@ async function fetchExportBlob(): Promise<Blob> {
   return new Blob([response.data], { type: "text/html;charset=utf-8" });
 }
 
+function buildExportBaseName(): string {
+  return buildDatedFileName(previewDoc.value.title, "文档");
+}
+
 async function handleDownloadHtml(): Promise<void> {
   if (!previewDoc.value?.id) {
     message.error("文档未保存");
@@ -225,7 +230,7 @@ async function handleDownloadHtml(): Promise<void> {
   exporting.value = true;
   try {
     const response = await WorkDocAPI.exportHtml(previewDoc.value.id);
-    downloadFile(response, `${previewDoc.value.title || "文档"}.html`);
+    downloadFile(response, `${buildExportBaseName()}.html`);
   } catch {
     message.error("导出失败");
   } finally {
@@ -254,7 +259,7 @@ async function handlePrint(): Promise<void> {
 function onExportFrameLoad(): void {
   if (pendingPrint && previewUrl.value) {
     pendingPrint = false;
-    printFrame();
+    printFrame(buildExportBaseName());
   }
 }
 

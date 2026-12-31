@@ -3,6 +3,47 @@
  */
 
 /**
+ * 清理文件名中的系统非法字符与控制字符
+ * @param name 原始名称
+ * @param fallback 清理后为空时的默认名称
+ */
+export function sanitizeFileName(name: string, fallback = "文档"): string {
+  let withoutControl = "";
+  for (const ch of name) {
+    const code = ch.charCodeAt(0);
+    withoutControl += code < 32 || code === 127 ? " " : ch;
+  }
+
+  const cleaned = withoutControl
+    .replace(/(?:[\s_]*[\\/:*?"<>|]+[\s_]*)+/g, "_")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s_]+|[.\s_]+$/g, "");
+
+  return cleaned || fallback;
+}
+
+/**
+ * 格式化本地导出日期为 YYYYMMDD
+ */
+export function formatExportDate(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}${month}${day}`;
+}
+
+/**
+ * 生成带导出日期的文件名（不含扩展名）：名称_YYYYMMDD
+ */
+export function buildDatedFileName(
+  title?: string,
+  fallback = "文档",
+  date: Date = new Date()
+): string {
+  return `${sanitizeFileName(title || "", fallback)}_${formatExportDate(date)}`;
+}
+
+/**
  * 从响应头中提取文件名
  * @param contentDisposition Content-Disposition 响应头
  * @returns 解码后的文件名

@@ -512,7 +512,7 @@ const selectedModelLabel = computed(() => {
   const agent = modelAgents.value.find((item) => item.models.includes(config.model));
   if (!agent) return config.model;
   return agent.models.length === 1
-    ? agent.label
+    ? formatModelLabel(agent.models[0])
     : `${agent.label} / ${formatModelLabel(config.model)}`;
 });
 
@@ -543,9 +543,7 @@ function isLocalClaudeModel(model: string): boolean {
 const MODEL_LABELS: Record<string, string> = {
   "local-codex/gpt-6-sol": "GPT-6 Sol",
   "local-codex/gpt-6-astra": "GPT-6 Astra",
-  "local-agy/gemini-3.1-pro-high": "Gemini 3.1 Pro (High)",
-  "local-agy/gemini-3.7-flash-high": "Gemini 3.7 Flash (High)",
-  "local-agy/gemini-3.8-flash-high": "Gemini 3.8 Flash (High)",
+  "local-agy/gemini-4-argon-high": "Gemini 4 Argon (High)",
   "local-claude/claude-opus-4-6": "Opus 4.6",
   "local-claude/claude-opus-4-8": "Opus 4.8",
   "local-claude/claude-opus-5": "Opus 5",
@@ -591,8 +589,8 @@ async function fetchModels(): Promise<void> {
   try {
     const res = await WorkDailyAPI.getReportModels();
     reportModels.value = res.models || [];
-    if (reportModels.value.includes("local-agy/gemini-3.8-flash-high")) {
-      config.model = "local-agy/gemini-3.8-flash-high";
+    if (reportModels.value.includes("local-agy/gemini-4-argon-high")) {
+      config.model = "local-agy/gemini-4-argon-high";
     } else if (res.currentModel) {
       config.model = res.currentModel;
     }
@@ -879,7 +877,8 @@ async function downloadPreview(): Promise<void> {
 // 直接触发 iframe 自身文档的打印（blob 与主页面同源），只打印报表内容、走报表的 A4 打印样式；
 // 若用浏览器 Cmd+P 会打印整个应用页面而非 iframe，所以必须从 iframe 内部触发
 function printPreview(): void {
-  if (!printFrame()) {
+  const printTitle = previewItem.value?.fileName?.replace(/\.md$/i, "") || previewTitle.value;
+  if (!printFrame(printTitle)) {
     message.error("预览未就绪，请稍候");
   }
 }

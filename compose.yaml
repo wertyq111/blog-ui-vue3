@@ -1,5 +1,6 @@
 services:
   web:
+    restart: unless-stopped
     build:
       context: app
       target: development
