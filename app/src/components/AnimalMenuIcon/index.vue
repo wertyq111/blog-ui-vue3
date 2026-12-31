@@ -308,6 +308,24 @@ const GLYPH_DATABASE: Record<string, string> = {
     '<line class="am-lite3 s" x1="13" y1="17.8" x2="16.5" y2="17.8"/>' +
     "</g>",
 
+  // 格式转换 /develop/format-convert：大括号 / 尖括号卡片双向转换
+  "menu-format-convert":
+    '<g class="am-bob">' +
+    '<rect class="sf" x="3" y="3.2" width="10" height="9" rx="2.2" fill="#dff1f8"/>' +
+    '<path class="am-lite1 s" d="M6.8 5.6 C5.8 5.6 5.9 6.9 5.2 7.7 C5.9 8.5 5.8 9.8 6.8 9.8"/>' +
+    '<path class="am-lite1 s" d="M9.2 5.6 C10.2 5.6 10.1 6.9 10.8 7.7 C10.1 8.5 10.2 9.8 9.2 9.8"/>' +
+    '<rect class="sf" x="11" y="11.8" width="10" height="9" rx="2.2" fill="#ffe08a"/>' +
+    '<path class="am-lite2 s" d="M15.1 14.3 L13.1 16.3 L15.1 18.3"/>' +
+    '<path class="am-lite2 s" d="M16.9 14.3 L18.9 16.3 L16.9 18.3"/>' +
+    "</g>" +
+    '<g class="am-glow">' +
+    '<path class="s" d="M15.2 5.2 A4.2 4.2 0 0 1 19.2 9.4"/>' +
+    '<path class="sf" d="M17.5 8.6 L19.4 10.2 L20.4 7.8 Z" fill="var(--am-teal)"/>' +
+    '<path class="s" d="M8.8 18.8 A4.2 4.2 0 0 1 4.8 14.6"/>' +
+    '<path class="sf" d="M6.5 15.4 L4.6 13.8 L3.6 16.2 Z" fill="var(--am-leaf)"/>' +
+    "</g>" +
+    '<path class="am-spark" d="M19.6 3.2 l.35 .95 .95.35-.95.35-.35.95-.35-.95-.95-.35.95-.35z" fill="var(--am-orange)"/>',
+
   // 图片处理 /design/image-process：图片 + 魔棒
   "menu-image-process":
     '<g class="am-bob">' +

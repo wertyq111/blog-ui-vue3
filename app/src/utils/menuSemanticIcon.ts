@@ -35,6 +35,7 @@ const PATH_MAP: Record<string, string> = {
   "/develop/work-doc": "menu-work-doc",
   "/develop/todo": "menu-todo",
   "/develop/platform-script": "script-corporate-credit",
+  "/develop/format-convert": "menu-format-convert",
   // 设计管理
   "/design/image-process": "menu-image-process",
   "/design/pdf-image-extractor": "menu-pdf-image",
@@ -83,7 +84,7 @@ export const MENU_ICON_NAMES: string[] = [
   "menu-memberlevel", "menu-member-list",
   // 开发管理
   "menu-convert-path", "menu-init-model", "menu-work-platform",
-  "menu-work-daily", "menu-work-doc", "menu-todo",
+  "menu-work-daily", "menu-work-doc", "menu-todo", "menu-format-convert",
   "script-corporate-credit", "script-loan-disburse", "script-phone-code",
   // 设计管理
   "menu-image-process", "menu-pdf-image",
