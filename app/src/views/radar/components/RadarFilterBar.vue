@@ -137,6 +137,7 @@ import { computed } from "vue";
 import AnimalSelect from "@/components/AnimalSelect/index.vue";
 import type { RadarCommodityStat } from "@/types/api/radar";
 import {
+  OTHER_COMMODITY_KEY,
   RADAR_MEMBER_FILTER_OPTIONS,
   RADAR_ROLE_FILTER_OPTIONS,
   RADAR_STATUS_FILTER_OPTIONS,
@@ -171,15 +172,28 @@ const emit = defineEmits<{
   reset: [];
 }>();
 
-const commodityOptions = computed<RadarSelectOption[]>(() => [
-  { key: "", label: "全部大宗品种" },
-  ...props.commodities.map((item) => ({
-    key: item.commodity,
-    label: item.sector
-      ? `${item.sector} · ${item.commodity}（${item.count}）`
-      : `${item.commodity}（${item.count}）`,
-  })),
-]);
+const commodityOptions = computed<RadarSelectOption[]>(() => {
+  const options: RadarSelectOption[] = [
+    { key: "", label: "全部大宗品种" },
+    ...props.commodities.map((item) => {
+      const displayName = item.label || item.commodity;
+      return {
+        key: item.commodity,
+        label: item.sector
+          ? `${item.sector} · ${displayName}（${item.count}）`
+          : `${displayName}（${item.count}）`,
+      };
+    }),
+  ];
+  if (props.commodities.length > 6) {
+    const otherCount = props.commodities.slice(5).reduce((sum, item) => sum + item.count, 0);
+    options.push({
+      key: OTHER_COMMODITY_KEY,
+      label: `其他品种（${otherCount}）`,
+    });
+  }
+  return options;
+});
 
 const hasActiveFilters = computed<boolean>(
   () =>

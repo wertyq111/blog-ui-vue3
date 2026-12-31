@@ -24,9 +24,9 @@
           <path d="M6 9l6 6 6-6" />
         </svg>
       </span>
-      <span class="radar-pending__title">本批待核实 / 待补查候选池</span>
+      <span class="radar-pending__title">岛主待核实 / 待补查候选池</span>
       <span class="radar-pending__count">{{ items.length }} 家待补查</span>
-      <span class="radar-pending__hint">批次 {{ batchKey }} 暂未核出有效电话的店铺留档</span>
+      <span class="radar-pending__hint">{{ contextLabel }} 暂未核出有效电话的店铺留档</span>
     </button>
 
     <div class="radar-pending__collapse" :class="{ 'radar-pending__collapse--open': expanded }">
@@ -96,7 +96,7 @@ import type { RadarPendingItem } from "@/types/api/radar";
 defineOptions({ name: "RadarPendingDrawer" });
 
 defineProps<{
-  batchKey: string;
+  contextLabel: string;
   items: RadarPendingItem[];
 }>();
 

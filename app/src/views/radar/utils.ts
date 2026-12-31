@@ -1,5 +1,7 @@
 import type { RadarCallStatus, RadarCompanyItem, RadarMatchTier } from "@/types/api/radar";
 
+export const OTHER_COMMODITY_KEY = "__OTHER__";
+
 export interface RadarSelectOption {
   key: string;
   label: string;
@@ -13,11 +15,11 @@ export const RADAR_CALL_STATUS_OPTIONS: RadarSelectOption[] = [
 ];
 
 export const RADAR_TIER_FILTER_OPTIONS: RadarSelectOption[] = [
-  { key: "", label: "全部匹配等级" },
+  { key: "", label: "全部核实等级" },
   { key: "A", label: "A级 · 精准核实" },
-  { key: "B", label: "B级 · 待确认主体" },
-  { key: "C", label: "C级 · 拓展企业" },
-  { key: "legacy", label: "旧库归档" },
+  { key: "B", label: "B级 · 主体待核" },
+  { key: "C", label: "C级 · 同行拓展" },
+  { key: "legacy", label: "历史收录" },
   { key: "attention", label: "仅看需核对 / 防撞单 / 暂缓" },
 ];
 
@@ -50,7 +52,24 @@ export function getTierShortLabel(tier: RadarMatchTier): string {
   if (tier === "A") return "A级";
   if (tier === "B") return "B级";
   if (tier === "C") return "C级";
-  return "旧库";
+  return "历史收录";
+}
+
+export function formatChineseDate(dateStr: string | null | undefined): string {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return "";
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return `${y} 年 ${m} 月 ${d} 日`;
+}
+
+export function shiftDateString(dateStr: string, deltaDays: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return "";
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  utc.setUTCDate(utc.getUTCDate() + deltaDays);
+  const yy = String(utc.getUTCFullYear()).padStart(4, "0");
+  const mm = String(utc.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(utc.getUTCDate()).padStart(2, "0");
+  return `${yy}-${mm}-${dd}`;
 }
 
 export function getLocalStatusStorageKey(source: string): string {
@@ -139,10 +158,12 @@ export function formatCardCode(company: RadarCompanyItem, index: number): string
 
 export function buildRadarCsv(
   companies: RadarCompanyItem[],
-  resolveStatus: (company: RadarCompanyItem) => RadarCallStatus
+  resolveStatus: (company: RadarCompanyItem) => RadarCallStatus,
+  includeOwnerColumns = false
 ): string {
   const headers = [
     "卡片编号",
+    "首次正式入库日",
     "匹配等级",
     "企业名称",
     "中文名",
@@ -166,8 +187,10 @@ export function buildRadarCsv(
     "加微申请话术",
     "外呼状态",
     "线索编号",
-    "归属批次",
   ];
+  if (includeOwnerColumns) {
+    headers.push("归属批次");
+  }
 
   const rows = companies.map((item, idx) => {
     const phones = (item.phones || [])
@@ -180,12 +203,16 @@ export function buildRadarCsv(
       .map((e) => (e.usage ? `${e.email} (${e.usage})` : e.email))
       .join(" ; ");
     const relations = (item.material_relations || [])
-      .map((r) => `${r.evidence_grade}:${r.product_cn}->${r.material}${r.supply_mode ? `(${r.supply_mode})` : ""}`)
+      .map(
+        (r) =>
+          `${r.evidence_grade}:${r.product_cn}->${r.material}${r.supply_mode ? `(${r.supply_mode})` : ""}`
+      )
       .join(" ; ");
     const status = resolveStatus(item);
 
-    return [
+    const cells: unknown[] = [
       formatCardCode(item, idx),
+      item.first_formal_date || "历史收录",
       item.tier_label || item.match_tier,
       item.company_name,
       item.cn_name || "",
@@ -209,8 +236,12 @@ export function buildRadarCsv(
       item.wx_pitch || "",
       getCallStatusLabel(status),
       item.sub_id || item.lead_key,
-      (item.batch_keys ?? []).join(","),
-    ].map(escapeCsvCell);
+    ];
+    if (includeOwnerColumns) {
+      cells.push((item.batch_keys ?? []).join(","));
+    }
+
+    return cells.map(escapeCsvCell);
   });
 
   return "\uFEFF" + [headers.map(escapeCsvCell).join(","), ...rows.map((r) => r.join(","))].join("\r\n");
@@ -219,9 +250,10 @@ export function buildRadarCsv(
 export function downloadRadarCsv(
   filename: string,
   companies: RadarCompanyItem[],
-  resolveStatus: (company: RadarCompanyItem) => RadarCallStatus
+  resolveStatus: (company: RadarCompanyItem) => RadarCallStatus,
+  includeOwnerColumns = false
 ): void {
-  const csvContent = buildRadarCsv(companies, resolveStatus);
+  const csvContent = buildRadarCsv(companies, resolveStatus, includeOwnerColumns);
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

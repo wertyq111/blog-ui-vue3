@@ -1,4 +1,4 @@
-<!-- 公开获客雷达作战中心页（全动森卡通道具卡化整页看板） -->
+<!-- 公开获客雷达页（小岛「本期速览」日期改版：按日新增 / 全部企业 + 品种环形图 + 岛主管理边界隔离） -->
 <template>
   <div class="radar-page" :class="{ 'radar-page--night': isNight }">
     <RadarNav
@@ -13,40 +13,72 @@
     />
 
     <main class="radar-shell">
-      <!-- 顶部 Hero 木牌区：多源雷达切换 + 批次切换 + CSV 导出 + 刷新 -->
-      <section class="radar-hero">
-        <div class="radar-hero__top">
-          <div class="radar-hero__brand-copy">
-            <div class="radar-hero__emblem">
-              <AnimalMenuIcon name="radar-dish" :size="34" />
-            </div>
-            <div class="radar-hero__copy">
-              <span class="radar-hero__eyebrow">ISLAND LEAD RADAR · 获客作战室</span>
-              <h1 class="radar-hero__title">{{ activeSourceTitle }}</h1>
-              <p class="radar-hero__desc">
-                {{ activeSourceSubtitle }}
-                <span v-if="latestSyncedAt" class="radar-hero__updated">
-                  · 最近同步：{{ latestSyncedAt }}
-                </span>
-              </p>
-            </div>
+      <!-- 顶部精简标题行：标题 + 独立「按日新增 / 全部企业」入口 + 导出与刷新 -->
+      <section class="radar-topbar">
+        <div class="radar-topbar__left">
+          <h1 class="radar-topbar__title">{{ activeSourceTitle }}</h1>
+
+          <!-- 多雷达源时展示切换胶囊，单源时不额外堆叠 -->
+          <div
+            v-if="sources.length > 1"
+            class="radar-source-tabs"
+            role="tablist"
+            aria-label="获客雷达源切换"
+          >
+            <button
+              v-for="src in sources"
+              :key="src.key"
+              type="button"
+              role="tab"
+              class="radar-source-tab"
+              :class="{
+                'radar-source-tab--active': src.key === activeSourceKey && !sourceNotFound,
+              }"
+              :aria-selected="src.key === activeSourceKey && !sourceNotFound"
+              @click="handleSelectSource(src.key)"
+            >
+              <span>{{ src.title }}</span>
+              <span class="radar-source-tab__count">{{ src.total_companies }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="!sourceNotFound" class="radar-topbar__right">
+          <div class="radar-mode-switcher" role="group" aria-label="查看方式">
+            <button
+              type="button"
+              class="radar-mode-switcher__btn"
+              :aria-pressed="viewMode === 'day' && !isOwnerBatchMode"
+              @click="handleSwitchMode('day')"
+            >
+              按日新增
+            </button>
+            <button
+              type="button"
+              class="radar-mode-switcher__btn"
+              :aria-pressed="viewMode === 'all' && !isOwnerBatchMode"
+              @click="handleSwitchMode('all')"
+            >
+              全部企业 · {{ totalAllCompanies.toLocaleString() }}
+            </button>
           </div>
 
-          <div v-if="!sourceNotFound" class="radar-hero__actions">
+          <div class="radar-topbar__actions">
             <button
               type="button"
               class="radar-action-btn radar-action-btn--primary"
               :disabled="detailLoading || !filteredCompanies.length"
               @click="handleExportCsv"
             >
-              <AnimalMenuIcon name="radar-export" :size="18" />
-              <span>导出当前筛选 CSV（{{ filteredCompanies.length }}）</span>
+              <AnimalMenuIcon name="radar-export" :size="17" />
+              <span>导出 CSV（{{ filteredCompanies.length }}）</span>
             </button>
 
             <button
               type="button"
               class="radar-action-btn"
               :disabled="detailLoading"
+              aria-label="刷新雷达数据"
               @click="handleRefresh"
             >
               <svg
@@ -64,57 +96,8 @@
                 <path d="M21 12a9 9 0 1 1-2.64-6.36" />
                 <polyline points="21 3 21 9 15 9" />
               </svg>
-              <span>{{ detailLoading ? "同步中..." : "刷新数据" }}</span>
+              <span>{{ detailLoading ? "同步中..." : "刷新" }}</span>
             </button>
-          </div>
-        </div>
-
-        <!-- 一级雷达源胶囊 + 二级批次切换 -->
-        <div class="radar-hero__controls">
-          <div class="radar-hero__row">
-            <span class="radar-hero__label">雷达源</span>
-            <div class="radar-source-tabs" role="tablist" aria-label="一级获客雷达源切换">
-              <template v-if="sourcesLoading && !sources.length">
-                <div class="radar-source-tabs__skeleton"></div>
-              </template>
-              <template v-else>
-                <button
-                  v-for="src in sources"
-                  :key="src.key"
-                  type="button"
-                  role="tab"
-                  class="radar-source-tab"
-                  :class="{
-                    'radar-source-tab--active': src.key === activeSourceKey && !sourceNotFound,
-                  }"
-                  :aria-selected="src.key === activeSourceKey && !sourceNotFound"
-                  @click="handleSelectSource(src.key)"
-                >
-                  <span class="radar-source-tab__dot" aria-hidden="true"></span>
-                  <span>{{ src.title }}</span>
-                  <span class="radar-source-tab__count">{{ src.total_companies }}</span>
-                </button>
-              </template>
-            </div>
-          </div>
-
-          <div v-if="!sourceNotFound" class="radar-hero__row radar-hero__row--batch">
-            <span class="radar-hero__label">获客批次</span>
-            <div class="radar-batch-select-wrap">
-              <AnimalSelect
-                :model-value="selectedBatchKey"
-                :options="batchOptions"
-                placeholder="全部正式客户总池"
-                @update:model-value="handleSelectBatch"
-              />
-            </div>
-            <span class="radar-hero__batch-note">
-              {{
-                selectedBatchKey === "ALL"
-                  ? "跨批次去重总池 · 全局检索防撞单"
-                  : "已切至单批次交付明细 · 可同步查看该批待核实候选池"
-              }}
-            </span>
           </div>
         </div>
       </section>
@@ -126,7 +109,11 @@
         <p class="radar-not-found__desc">
           未找到标识为「{{ routeSourceKey }}」的获客雷达源，可能尚未接入或链接拼写有误。
         </p>
-        <button type="button" class="radar-action-btn radar-action-btn--primary" @click="handleBackToDefaultSource">
+        <button
+          type="button"
+          class="radar-action-btn radar-action-btn--primary"
+          @click="handleBackToDefaultSource"
+        >
           返回默认雷达（{{ defaultSourceTitle }}）
         </button>
       </section>
@@ -135,117 +122,163 @@
       <section v-else-if="detailError && !detailData" class="radar-error-panel">
         <h2 class="radar-error-panel__title">数据加载遇到一点小状况</h2>
         <p class="radar-error-panel__desc">{{ detailError }}</p>
-        <button type="button" class="radar-action-btn radar-action-btn--primary" @click="handleRefresh">
+        <button
+          type="button"
+          class="radar-action-btn radar-action-btn--primary"
+          @click="handleRefresh"
+        >
           重新拉取雷达数据
         </button>
       </section>
 
       <template v-else>
-        <!-- 6 张 KPI 木牌 + 单批摘要 + 大宗品种可点击贴纸 -->
-        <RadarKpiDeck
+        <!-- 首屏精简双栏卡：左栏日期与核心统计，右栏可点击品种分布环形图 -->
+        <RadarOverviewCover
+          :mode="viewMode"
+          :active-date="activeDate"
+          :latest-formal-date="latestFormalDate"
           :kpis="displayKpis"
           :commodities="commodities"
-          :selected-batch="selectedBatchInfo"
           :active-commodity="commodityFilter"
           :active-tier-filter="tierFilter"
-          :active-member-filter="memberFilter"
+          :owner-batch-title="selectedOwnerBatchInfo?.title || null"
           :loading="detailLoading && !detailData"
+          @change-date="handleChangeDate"
+          @go-latest="handleGoLatestDate"
+          @switch-all="handleSwitchMode('all')"
           @select-commodity="handleSelectCommodity"
           @quick-tier="handleQuickTier"
-          @quick-member="handleQuickMember"
         />
 
-        <!-- 6 维瞬时筛选工作台 -->
-        <RadarFilterBar
-          v-model:tier-filter="tierFilter"
-          v-model:role-filter="roleFilter"
-          v-model:member-filter="memberFilter"
-          v-model:commodity-filter="commodityFilter"
-          v-model:status-filter="statusFilter"
-          v-model:keyword="keyword"
-          :commodities="commodities"
-          :total-count="companies.length"
-          :matched-count="filteredCompanies.length"
-          :showing-count="visibleCompanies.length"
-          :logged-in="isLoggedIn"
-          :local-override-count="localOverrideCount"
-          @reset="handleResetFilters"
+        <!-- 岛主专属运营管理条（未登录访客不可见，不加载任何运营批次字段） -->
+        <RadarOwnerBar
+          v-if="isLoggedIn && batches.length > 0"
+          :batches="batches"
+          :selected-batch-key="selectedOwnerBatchKey"
+          :active-batch="selectedOwnerBatchInfo"
+          @select-batch="handleSelectOwnerBatch"
         />
 
-        <!-- 折叠快速总览表 -->
-        <RadarRosterDrawer
-          v-model:expanded="rosterExpanded"
-          :companies="filteredCompanies"
-          :resolve-status="resolveEffectiveStatus"
-          @jump="handleJumpToCard"
-        />
+        <!-- 当当前日期或视图有数据时展示筛选器、总览表、名录卡片与分页 -->
+        <template v-if="companies.length > 0 || (detailLoading && !detailData)">
+          <RadarFilterBar
+            v-model:tier-filter="tierFilter"
+            v-model:role-filter="roleFilter"
+            v-model:member-filter="memberFilter"
+            v-model:commodity-filter="commodityFilter"
+            v-model:status-filter="statusFilter"
+            v-model:keyword="keyword"
+            :commodities="commodities"
+            :total-count="companies.length"
+            :matched-count="filteredCompanies.length"
+            :showing-count="pagedCompanies.length"
+            :logged-in="isLoggedIn"
+            :local-override-count="localOverrideCount"
+            @reset="handleResetFilters"
+          />
 
-        <!-- 线索道具卡列表区 -->
-        <section class="radar-cards-stage" aria-label="客户线索作战卡列表">
-          <template v-if="detailLoading && !detailData">
-            <div v-for="idx in 3" :key="idx" class="radar-card-skeleton">
-              <div class="radar-card-skeleton__bar radar-card-skeleton__bar--md"></div>
-              <div class="radar-card-skeleton__bar radar-card-skeleton__bar--lg"></div>
-              <div class="radar-card-skeleton__bar radar-card-skeleton__bar--full"></div>
-            </div>
-          </template>
+          <RadarRosterDrawer
+            v-model:expanded="rosterExpanded"
+            :companies="filteredCompanies"
+            :resolve-status="resolveEffectiveStatus"
+            @jump="handleJumpToCard"
+          />
 
-          <div v-else-if="!filteredCompanies.length" class="radar-empty-panel">
-            <div class="radar-empty-panel__icon">
-              <AnimalMenuIcon name="radar-loupe-card" :size="44" />
-            </div>
-            <h3 class="radar-empty-panel__title">没有找到符合条件的线索道具卡</h3>
-            <p class="radar-empty-panel__desc">
-              试试清空关键词或重置部分筛选条件，探索更多待外呼客户。
-            </p>
-            <button type="button" class="radar-action-btn radar-action-btn--primary" @click="handleResetFilters">
-              重置全部筛选
-            </button>
+          <!-- 名录数量标题行 -->
+          <div class="radar-list-heading">
+            <h2 class="radar-list-heading__title" aria-live="polite">
+              {{ listHeadingLabel }} · {{ filteredCompanies.length }} 家
+            </h2>
+            <span v-if="filteredCompanies.length > 0" class="radar-list-heading__range">
+              第 {{ pageStartIndex + 1 }}–{{ pageStartIndex + pagedCompanies.length }} 家
+            </span>
           </div>
 
-          <template v-else>
-            <div class="radar-cards-list">
-              <RadarLeadCard
-                v-for="(company, idx) in visibleCompanies"
-                :key="company.id"
-                :company="company"
-                :card-code="formatCardCode(company, idx)"
-                :effective-status="resolveEffectiveStatus(company)"
-                :logged-in="isLoggedIn"
-                :is-local-override="isLocalStatusOverridden(company)"
-                :status-saving="Boolean(savingStatusIds[company.id])"
-                :highlighted="highlightedCardId === company.id"
-                :highlight-tick="highlightedCardId === company.id ? highlightTick : 0"
-                @change-status="handleChangeCallStatus"
-              />
-            </div>
-
-            <!-- 50 张/页 渐进式加载更多控制条 -->
-            <div v-if="remainingCount > 0" class="radar-pagination-bar">
-              <span class="radar-pagination-bar__info">
-                已展示 {{ visibleCompanies.length }} / {{ filteredCompanies.length }} 家（剩余
-                {{ remainingCount }} 家）
-              </span>
-              <div class="radar-pagination-bar__btns">
-                <button
-                  type="button"
-                  class="radar-action-btn radar-action-btn--primary"
-                  @click="handleLoadMore"
-                >
-                  加载更多 +{{ Math.min(PAGE_SIZE, remainingCount) }}
-                </button>
-                <button type="button" class="radar-action-btn" @click="handleShowAll">
-                  展开全部（{{ filteredCompanies.length }}）
-                </button>
+          <!-- 线索卡片列表区 -->
+          <section class="radar-cards-stage" aria-label="企业线索名录">
+            <template v-if="detailLoading && !detailData">
+              <div v-for="idx in 3" :key="idx" class="radar-card-skeleton">
+                <div class="radar-card-skeleton__bar radar-card-skeleton__bar--md"></div>
+                <div class="radar-card-skeleton__bar radar-card-skeleton__bar--lg"></div>
+                <div class="radar-card-skeleton__bar radar-card-skeleton__bar--full"></div>
               </div>
-            </div>
-          </template>
-        </section>
+            </template>
 
-        <!-- 单批次视图下的待核实候选池折叠抽屉 -->
+            <div v-else-if="!filteredCompanies.length" class="radar-empty-panel">
+              <div class="radar-empty-panel__icon">
+                <AnimalMenuIcon name="radar-loupe-card" :size="44" />
+              </div>
+              <h3 class="radar-empty-panel__title">没有符合筛选条件的企业</h3>
+              <p class="radar-empty-panel__desc">
+                试试清空关键词或取消品种、核实等级筛选，查看该视图下的全部企业。
+              </p>
+              <button
+                type="button"
+                class="radar-action-btn radar-action-btn--primary"
+                @click="handleResetFilters"
+              >
+                清除全部筛选
+              </button>
+            </div>
+
+            <template v-else>
+              <div class="radar-cards-list">
+                <RadarLeadCard
+                  v-for="(company, idx) in pagedCompanies"
+                  :key="company.id"
+                  :company="company"
+                  :card-code="formatCardCode(company, pageStartIndex + idx)"
+                  :effective-status="resolveEffectiveStatus(company)"
+                  :logged-in="isLoggedIn"
+                  :is-local-override="isLocalStatusOverridden(company)"
+                  :status-saving="Boolean(savingStatusIds[company.id])"
+                  :highlighted="highlightedCardId === company.id"
+                  :highlight-tick="highlightedCardId === company.id ? highlightTick : 0"
+                  @change-status="handleChangeCallStatus"
+                />
+              </div>
+
+              <!-- 底部统计注记 + 分页器 -->
+              <footer class="radar-list-footer">
+                <span class="radar-list-footer__notice">{{ footerNoticeText }}</span>
+
+                <div
+                  v-if="totalPages > 1"
+                  class="radar-pager"
+                  role="navigation"
+                  aria-label="企业名录分页"
+                >
+                  <button
+                    type="button"
+                    class="radar-pager__btn"
+                    aria-label="上一页"
+                    :disabled="safeCurrentPage <= 1"
+                    @click="handleChangePage(safeCurrentPage - 1)"
+                  >
+                    ‹
+                  </button>
+                  <span class="radar-pager__indicator">
+                    {{ safeCurrentPage }} / {{ totalPages }}
+                  </span>
+                  <button
+                    type="button"
+                    class="radar-pager__btn"
+                    aria-label="下一页"
+                    :disabled="safeCurrentPage >= totalPages"
+                    @click="handleChangePage(safeCurrentPage + 1)"
+                  >
+                    ›
+                  </button>
+                </div>
+              </footer>
+            </template>
+          </section>
+        </template>
+
+        <!-- 岛主专属待核实候选池抽屉（未登录访客严禁展示） -->
         <RadarPendingDrawer
-          v-if="selectedBatchKey !== 'ALL' && pendingItems.length > 0"
-          :batch-key="selectedBatchKey"
+          v-if="isLoggedIn && pendingItems.length > 0"
+          :context-label="pendingContextLabel"
           :items="pendingItems"
         />
       </template>
@@ -260,6 +293,7 @@
         aria-label="页面快捷定位导航"
       >
         <button
+          v-if="companies.length > 0"
           type="button"
           class="radar-float-btn radar-float-btn--roster"
           title="回到已核验企业快速总览表"
@@ -290,12 +324,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useUserStore } from "@/store";
 import { usePublicPageScroll } from "@/composables";
 import AnimalMenuIcon from "@/components/AnimalMenuIcon/index.vue";
-import AnimalSelect from "@/components/AnimalSelect/index.vue";
 import RadarAPI from "@/api/radar";
 import { message } from "@/utils/feedback";
 import type {
@@ -307,17 +340,20 @@ import type {
   RadarPendingItem,
   RadarSourceDetailData,
   RadarSourceMeta,
+  RadarViewMode,
 } from "@/types/api/radar";
 import { useRadarDayNight } from "./day-night";
 import {
   downloadRadarCsv,
   formatCardCode,
+  formatChineseDate,
+  OTHER_COMMODITY_KEY,
   readLocalStatusMap,
   writeLocalStatusMap,
-  type RadarSelectOption,
 } from "./utils";
 import RadarNav from "./components/RadarNav.vue";
-import RadarKpiDeck from "./components/RadarKpiDeck.vue";
+import RadarOverviewCover from "./components/RadarOverviewCover.vue";
+import RadarOwnerBar from "./components/RadarOwnerBar.vue";
 import RadarFilterBar from "./components/RadarFilterBar.vue";
 import RadarRosterDrawer from "./components/RadarRosterDrawer.vue";
 import RadarLeadCard from "./components/RadarLeadCard.vue";
@@ -327,7 +363,18 @@ defineOptions({ name: "PublicRadarPage" });
 
 usePublicPageScroll();
 
-const PAGE_SIZE = 50;
+interface ViewFilterState {
+  tierFilter: string;
+  roleFilter: string;
+  memberFilter: string;
+  commodityFilter: string;
+  statusFilter: string;
+  keyword: string;
+  page: number;
+}
+
+const PAGE_SIZE = 12;
+
 const EMPTY_KPIS: RadarKpis = {
   total_companies: 0,
   tier_a_count: 0,
@@ -343,8 +390,19 @@ const EMPTY_KPIS: RadarKpis = {
   pending_vip_count: 0,
   diamond_count: 0,
   gold_count: 0,
-  pending_count: 0,
 };
+
+function createEmptyFilterState(): ViewFilterState {
+  return {
+    tierFilter: "",
+    roleFilter: "",
+    memberFilter: "",
+    commodityFilter: "",
+    statusFilter: "",
+    keyword: "",
+    page: 1,
+  };
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -371,25 +429,79 @@ const initialDocumentTitle = document.title;
 const sources = ref<RadarSourceMeta[]>([]);
 const defaultSourceKey = ref<string>("mic-radar");
 const sourcesLoaded = ref<boolean>(false);
-const sourcesLoading = ref<boolean>(false);
 
 const detailData = ref<RadarSourceDetailData | null>(null);
 const detailLoading = ref<boolean>(false);
 const detailError = ref<string>("");
 const sourceNotFound = ref<boolean>(false);
 
-const selectedBatchKey = ref<string>("ALL");
+/* ---- 视图模式、按日日期与岛主单批状态 ---- */
+const viewMode = ref<RadarViewMode>("day");
+const selectedDate = ref<string | null>(null);
+const selectedOwnerBatchKey = ref<string>("ALL");
 
-/* ---- 6 维瞬时筛选状态 ---- */
-const tierFilter = ref<string>("");
-const roleFilter = ref<string>("");
-const memberFilter = ref<string>("");
-const commodityFilter = ref<string>("");
-const statusFilter = ref<string>("");
-const keyword = ref<string>("");
+/* ---- 按日新增 / 全部企业 各自独立的筛选与分页状态 ---- */
+const filterStates = reactive<Record<RadarViewMode, ViewFilterState>>({
+  day: createEmptyFilterState(),
+  all: createEmptyFilterState(),
+});
 
-/* ---- 分页、跳转高亮、悬浮导航与外呼状态协同 ---- */
-const visibleCount = ref<number>(PAGE_SIZE);
+const tierFilter = computed<string>({
+  get: () => filterStates[viewMode.value].tierFilter,
+  set: (val) => {
+    filterStates[viewMode.value].tierFilter = val;
+    filterStates[viewMode.value].page = 1;
+  },
+});
+
+const roleFilter = computed<string>({
+  get: () => filterStates[viewMode.value].roleFilter,
+  set: (val) => {
+    filterStates[viewMode.value].roleFilter = val;
+    filterStates[viewMode.value].page = 1;
+  },
+});
+
+const memberFilter = computed<string>({
+  get: () => filterStates[viewMode.value].memberFilter,
+  set: (val) => {
+    filterStates[viewMode.value].memberFilter = val;
+    filterStates[viewMode.value].page = 1;
+  },
+});
+
+const commodityFilter = computed<string>({
+  get: () => filterStates[viewMode.value].commodityFilter,
+  set: (val) => {
+    filterStates[viewMode.value].commodityFilter = val;
+    filterStates[viewMode.value].page = 1;
+  },
+});
+
+const statusFilter = computed<string>({
+  get: () => filterStates[viewMode.value].statusFilter,
+  set: (val) => {
+    filterStates[viewMode.value].statusFilter = val;
+    filterStates[viewMode.value].page = 1;
+  },
+});
+
+const keyword = computed<string>({
+  get: () => filterStates[viewMode.value].keyword,
+  set: (val) => {
+    filterStates[viewMode.value].keyword = val;
+    filterStates[viewMode.value].page = 1;
+  },
+});
+
+const currentPage = computed<number>({
+  get: () => filterStates[viewMode.value].page,
+  set: (val) => {
+    filterStates[viewMode.value].page = val;
+  },
+});
+
+/* ---- 跳转高亮、悬浮导航与外呼状态协同 ---- */
 const rosterExpanded = ref<boolean>(false);
 const showFloatDock = ref<boolean>(false);
 const highlightedCardId = ref<number | null>(null);
@@ -417,45 +529,79 @@ const defaultSourceTitle = computed<string>(
 );
 
 const activeSourceTitle = computed<string>(
-  () => detailData.value?.meta.title || activeSourceMeta.value?.title || "获客雷达中心"
+  () => detailData.value?.meta.title || activeSourceMeta.value?.title || "中国制造网雷达"
 );
 
-const activeSourceSubtitle = computed<string>(
+const totalAllCompanies = computed<number>(
+  () => detailData.value?.meta.total_all_companies ?? activeSourceMeta.value?.total_companies ?? 0
+);
+
+const latestFormalDate = computed<string | null>(
   () =>
-    detailData.value?.meta.subtitle ||
-    activeSourceMeta.value?.subtitle ||
-    "跨批次去重正式客户池 · 核实电话邮箱与线索作战看板"
+    detailData.value?.meta.latest_formal_date ?? activeSourceMeta.value?.latest_formal_date ?? null
 );
 
-const latestSyncedAt = computed<string | null>(
-  () => detailData.value?.meta.latest_synced_at || activeSourceMeta.value?.latest_synced_at || null
+const activeDate = computed<string | null>(() => {
+  if (viewMode.value !== "day") return null;
+  return selectedDate.value ?? detailData.value?.meta.active_date ?? latestFormalDate.value;
+});
+
+const isOwnerBatchMode = computed<boolean>(
+  () => isLoggedIn.value && selectedOwnerBatchKey.value !== "ALL"
 );
 
-const batches = computed<RadarBatchItem[]>(() => detailData.value?.batches ?? []);
+const batches = computed<RadarBatchItem[]>(() =>
+  isLoggedIn.value ? detailData.value?.batches ?? [] : []
+);
+
+const pendingItems = computed<RadarPendingItem[]>(() =>
+  isLoggedIn.value ? detailData.value?.pending ?? [] : []
+);
+
 const companies = computed<RadarCompanyItem[]>(() => detailData.value?.companies ?? []);
 const commodities = computed<RadarCommodityStat[]>(() => detailData.value?.commodities ?? []);
-const pendingItems = computed<RadarPendingItem[]>(() => detailData.value?.pending ?? []);
 const displayKpis = computed<RadarKpis>(() => detailData.value?.kpis ?? EMPTY_KPIS);
 
-const selectedBatchInfo = computed<RadarBatchItem | null>(() => {
-  if (selectedBatchKey.value === "ALL") return null;
+const selectedOwnerBatchInfo = computed<RadarBatchItem | null>(() => {
+  if (!isOwnerBatchMode.value) return null;
   return (
     detailData.value?.meta.active_batch ||
-    batches.value.find((b) => b.batch_key === selectedBatchKey.value) ||
+    batches.value.find((b) => b.batch_key === selectedOwnerBatchKey.value) ||
     null
   );
 });
 
-const batchOptions = computed<RadarSelectOption[]>(() => [
-  { key: "ALL", label: "全部正式客户总池（跨批去重）" },
-  ...batches.value.map((batch) => {
-    const count = batch.company_count ?? batch.delivered_count;
-    return {
-      key: batch.batch_key,
-      label: `${batch.title}（${count}家）`,
-    };
-  }),
-]);
+const pendingContextLabel = computed<string>(() => {
+  if (selectedOwnerBatchInfo.value) {
+    return `批次 ${selectedOwnerBatchInfo.value.batch_key}`;
+  }
+  if (viewMode.value === "day" && activeDate.value) {
+    return `${formatChineseDate(activeDate.value)} 正式获客`;
+  }
+  return "当前视图";
+});
+
+const topCommodityKeys = computed<string[]>(() =>
+  commodities.value.slice(0, 5).map((item) => item.commodity)
+);
+
+const listHeadingLabel = computed<string>(() => {
+  const current = commodityFilter.value;
+  if (!current) return "企业名录";
+  if (current === OTHER_COMMODITY_KEY) return "其他品种";
+  const matched = commodities.value.find((item) => item.commodity === current);
+  return matched?.label || current;
+});
+
+const footerNoticeText = computed<string>(() => {
+  if (selectedOwnerBatchInfo.value) {
+    return `单批运营视图 · ${selectedOwnerBatchInfo.value.batch_key}`;
+  }
+  if (viewMode.value === "day" && activeDate.value) {
+    return `${formatChineseDate(activeDate.value)} · 按北京时间首次正式入库日统计`;
+  }
+  return "全部企业 · 跨日期去重，不限日期";
+});
 
 function getCompanyStorageKey(company: RadarCompanyItem): string {
   return company.lead_key || String(company.id);
@@ -482,7 +628,7 @@ const localOverrideCount = computed<number>(() => {
   return companies.value.reduce((acc, item) => acc + (isLocalStatusOverridden(item) ? 1 : 0), 0);
 });
 
-/* ---- 瞬时 6 维过滤（融合服务端与匿名本机外呼状态） ---- */
+/* ---- 瞬时多维过滤（兼容品种归并、其他品种分组与本机/服务端外呼状态） ---- */
 const filteredCompanies = computed<RadarCompanyItem[]>(() => {
   const kw = keyword.value.trim().toLowerCase();
   const tier = tierFilter.value;
@@ -490,6 +636,7 @@ const filteredCompanies = computed<RadarCompanyItem[]>(() => {
   const member = memberFilter.value;
   const commodity = commodityFilter.value;
   const status = statusFilter.value;
+  const topSet = new Set(topCommodityKeys.value);
 
   return companies.value.filter((item) => {
     if (tier) {
@@ -510,8 +657,13 @@ const filteredCompanies = computed<RadarCompanyItem[]>(() => {
       return false;
     }
 
-    if (commodity && item.commodity !== commodity) {
-      return false;
+    if (commodity) {
+      const groupKey = item.commodity_group || item.commodity;
+      if (commodity === OTHER_COMMODITY_KEY) {
+        if (topSet.has(groupKey)) return false;
+      } else if (groupKey !== commodity && item.commodity !== commodity) {
+        return false;
+      }
     }
 
     if (status && resolveEffectiveStatus(item) !== status) {
@@ -527,6 +679,7 @@ const filteredCompanies = computed<RadarCompanyItem[]>(() => {
           item.en_name,
           item.origin_shop_en,
           item.commodity,
+          item.commodity_group,
           item.sector,
           item.matched_product,
           item.address,
@@ -548,12 +701,18 @@ const filteredCompanies = computed<RadarCompanyItem[]>(() => {
   });
 });
 
-const visibleCompanies = computed<RadarCompanyItem[]>(() =>
-  filteredCompanies.value.slice(0, visibleCount.value)
+const totalPages = computed<number>(() =>
+  Math.max(1, Math.ceil(filteredCompanies.value.length / PAGE_SIZE))
 );
 
-const remainingCount = computed<number>(() =>
-  Math.max(0, filteredCompanies.value.length - visibleCompanies.value.length)
+const safeCurrentPage = computed<number>(() =>
+  Math.min(Math.max(1, currentPage.value), totalPages.value)
+);
+
+const pageStartIndex = computed<number>(() => (safeCurrentPage.value - 1) * PAGE_SIZE);
+
+const pagedCompanies = computed<RadarCompanyItem[]>(() =>
+  filteredCompanies.value.slice(pageStartIndex.value, pageStartIndex.value + PAGE_SIZE)
 );
 
 function syncLocalStatusForActiveSource(): void {
@@ -568,8 +727,22 @@ function updateDocumentTitle(): void {
   document.title = `${activeSourceTitle.value} - 博客小岛`;
 }
 
+function reconcileActiveFilters(data: RadarSourceDetailData): void {
+  const cfg = filterStates[viewMode.value];
+  if (cfg.commodityFilter) {
+    const hasExact = data.commodities.some((c) => c.commodity === cfg.commodityFilter);
+    const validOther = cfg.commodityFilter === OTHER_COMMODITY_KEY && data.commodities.length > 6;
+    if (!hasExact && !validOther) {
+      cfg.commodityFilter = "";
+    }
+  }
+  const maxPage = Math.max(1, Math.ceil(data.companies.length / PAGE_SIZE));
+  if (cfg.page > maxPage) {
+    cfg.page = 1;
+  }
+}
+
 async function fetchSources(): Promise<void> {
-  sourcesLoading.value = true;
   try {
     const data = await RadarAPI.getSources();
     sources.value = data.sources || [];
@@ -583,14 +756,12 @@ async function fetchSources(): Promise<void> {
         {
           key: "mic-radar",
           title: "中国制造网雷达",
-          subtitle: "跨批次去重正式客户池 · 核实电话邮箱与线索作战看板",
+          subtitle: "中国制造网付费会员 · 跨批去重正式客户作战池",
           total_companies: 0,
         },
       ];
     }
     sourcesLoaded.value = true;
-  } finally {
-    sourcesLoading.value = false;
   }
 }
 
@@ -614,11 +785,45 @@ async function fetchSourceDetail(): Promise<void> {
   detailError.value = "";
   sourceNotFound.value = false;
 
+  const queryMode = viewMode.value;
+  const queryDate = queryMode === "day" ? selectedDate.value : null;
+  const queryBatch = isOwnerBatchMode.value ? selectedOwnerBatchKey.value : null;
+
   try {
-    const data = await RadarAPI.getSourceDetail(sourceKey, selectedBatchKey.value);
+    let data: RadarSourceDetailData;
+    if (isLoggedIn.value) {
+      try {
+        data = await RadarAPI.getOwnerSourceDetail(sourceKey, {
+          mode: queryMode,
+          date: queryDate,
+          batch: queryBatch,
+        });
+      } catch (ownerErr: any) {
+        // 登录态过期时回退至匿名公开脱敏接口，不阻断页面正常浏览
+        const errCode = ownerErr?.response?.status ?? ownerErr?.code;
+        if (errCode === 401) {
+          selectedOwnerBatchKey.value = "ALL";
+          data = await RadarAPI.getSourceDetail(sourceKey, {
+            mode: queryMode,
+            date: queryDate,
+          });
+        } else {
+          throw ownerErr;
+        }
+      }
+    } else {
+      data = await RadarAPI.getSourceDetail(sourceKey, {
+        mode: queryMode,
+        date: queryDate,
+      });
+    }
+
     if (reqSeq !== detailRequestSeq) return;
     detailData.value = data;
-    visibleCount.value = PAGE_SIZE;
+    if (queryMode === "day" && selectedDate.value === null && data.meta.active_date) {
+      selectedDate.value = data.meta.active_date;
+    }
+    reconcileActiveFilters(data);
     syncLocalStatusForActiveSource();
   } catch (err: any) {
     if (reqSeq !== detailRequestSeq) return;
@@ -639,21 +844,47 @@ async function fetchSourceDetail(): Promise<void> {
 
 function handleSelectSource(sourceKey: string): void {
   if (sourceKey === activeSourceKey.value && !sourceNotFound.value) return;
-  selectedBatchKey.value = "ALL";
-  handleResetFilters();
+  selectedDate.value = null;
+  selectedOwnerBatchKey.value = "ALL";
+  Object.assign(filterStates.day, createEmptyFilterState());
+  Object.assign(filterStates.all, createEmptyFilterState());
   router.push(sourceKey === defaultSourceKey.value ? "/radar" : `/radar/${sourceKey}`);
 }
 
 function handleBackToDefaultSource(): void {
-  selectedBatchKey.value = "ALL";
+  selectedDate.value = null;
+  selectedOwnerBatchKey.value = "ALL";
   router.push("/radar");
 }
 
-function handleSelectBatch(batchKey: string): void {
+function handleSwitchMode(nextMode: RadarViewMode): void {
+  const needsResetBatch = selectedOwnerBatchKey.value !== "ALL";
+  if (viewMode.value === nextMode && !needsResetBatch) return;
+  selectedOwnerBatchKey.value = "ALL";
+  viewMode.value = nextMode;
+  fetchSourceDetail();
+}
+
+function handleChangeDate(nextDate: string): void {
+  if (!nextDate || nextDate === selectedDate.value) return;
+  selectedOwnerBatchKey.value = "ALL";
+  viewMode.value = "day";
+  selectedDate.value = nextDate;
+  Object.assign(filterStates.day, createEmptyFilterState());
+  fetchSourceDetail();
+}
+
+function handleGoLatestDate(): void {
+  if (!latestFormalDate.value) return;
+  handleChangeDate(latestFormalDate.value);
+}
+
+function handleSelectOwnerBatch(batchKey: string): void {
   const next = batchKey || "ALL";
-  if (next === selectedBatchKey.value) return;
-  selectedBatchKey.value = next;
-  visibleCount.value = PAGE_SIZE;
+  if (next === selectedOwnerBatchKey.value) return;
+  selectedOwnerBatchKey.value = next;
+  filterStates[viewMode.value].page = 1;
+  fetchSourceDetail();
 }
 
 function handleSelectCommodity(commodity: string): void {
@@ -664,26 +895,18 @@ function handleQuickTier(tier: string): void {
   tierFilter.value = tier;
 }
 
-function handleQuickMember(member: string): void {
-  memberFilter.value = member;
-}
-
 function handleResetFilters(): void {
-  tierFilter.value = "";
-  roleFilter.value = "";
-  memberFilter.value = "";
-  commodityFilter.value = "";
-  statusFilter.value = "";
-  keyword.value = "";
-  visibleCount.value = PAGE_SIZE;
+  Object.assign(filterStates[viewMode.value], createEmptyFilterState());
 }
 
-function handleLoadMore(): void {
-  visibleCount.value = Math.min(filteredCompanies.value.length, visibleCount.value + PAGE_SIZE);
-}
-
-function handleShowAll(): void {
-  visibleCount.value = filteredCompanies.value.length;
+function handleChangePage(nextPage: number): void {
+  const bounded = Math.min(Math.max(1, nextPage), totalPages.value);
+  if (bounded === safeCurrentPage.value) return;
+  currentPage.value = bounded;
+  const heading = document.querySelector(".radar-list-heading");
+  if (heading) {
+    heading.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function handleExportCsv(): void {
@@ -691,19 +914,20 @@ function handleExportCsv(): void {
     message.warning("当前筛选条件下暂无可导出企业");
     return;
   }
-  const dateTag = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-  const batchPart = selectedBatchKey.value === "ALL" ? "all" : selectedBatchKey.value;
-  const filename = `${activeSourceKey.value}-${batchPart}-${dateTag}.csv`;
-  downloadRadarCsv(filename, filteredCompanies.value, resolveEffectiveStatus);
+  const suffix = isOwnerBatchMode.value
+    ? selectedOwnerBatchKey.value
+    : viewMode.value === "day" && activeDate.value
+      ? activeDate.value
+      : "all";
+  const filename = `${activeSourceKey.value}-${suffix}.csv`;
+  downloadRadarCsv(filename, filteredCompanies.value, resolveEffectiveStatus, isLoggedIn.value);
   message.success(`已导出 ${filteredCompanies.value.length} 家企业线索 CSV`);
 }
 
 async function handleJumpToCard(companyId: number, indexInFiltered: number): Promise<void> {
-  if (indexInFiltered + 1 > visibleCount.value) {
-    visibleCount.value = Math.min(
-      filteredCompanies.value.length,
-      Math.ceil((indexInFiltered + 1) / PAGE_SIZE) * PAGE_SIZE
-    );
+  const targetPage = Math.floor(indexInFiltered / PAGE_SIZE) + 1;
+  if (currentPage.value !== targetPage) {
+    currentPage.value = targetPage;
   }
   if (highlightTimer) {
     clearTimeout(highlightTimer);
@@ -792,11 +1016,16 @@ async function handleRefresh(): Promise<void> {
 }
 
 // 注意：所有 watch（尤其带 immediate: true）一律声明在依赖的函数与响应式变量之后（lessons #l10）
-watch([tierFilter, roleFilter, memberFilter, commodityFilter, statusFilter, keyword], () => {
-  visibleCount.value = PAGE_SIZE;
+watch(activeSourceKey, () => {
+  if (sourcesLoaded.value) {
+    fetchSourceDetail();
+  }
 });
 
-watch([activeSourceKey, selectedBatchKey], () => {
+watch(isLoggedIn, (logged) => {
+  if (!logged) {
+    selectedOwnerBatchKey.value = "ALL";
+  }
   if (sourcesLoaded.value) {
     fetchSourceDetail();
   }
@@ -844,7 +1073,6 @@ onUnmounted(() => {
   min-height: 100vh;
   font-family: "M PLUS Rounded 1c", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif;
   color: var(--ai-text);
-  // 动森暖米波点壁纸背景（纯 CSS radial-gradient，零 backdrop-filter）
   background-color: #f8f8f0;
   background-image:
     radial-gradient(circle, rgba(196, 184, 158, 0.28) 2px, transparent 2px),
@@ -895,108 +1123,144 @@ onUnmounted(() => {
 .radar-shell {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
   max-width: 1360px;
-  padding: 26px 24px 68px;
+  padding: 22px 24px 176px;
   margin: 0 auto;
 }
 
-/* Hero 木牌主面板 */
-.radar-hero {
-  padding: 24px 26px 20px;
-  background: var(--radar-surface);
-  border: 3px solid var(--ai-outline);
-  border-radius: 28px;
-  box-shadow: 0 6px 0 0 var(--ai-btn-shadow);
-}
-
-.radar-hero__top {
+/* 顶部精简标题与视图切换行 */
+.radar-topbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.radar-hero__brand-copy {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  min-width: 0;
-}
-
-.radar-hero__emblem {
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, #dcf8f3 0%, #fff4c8 100%);
-  border: 3px solid var(--ai-outline);
-  border-radius: 20px;
-  box-shadow: 0 4px 0 0 var(--ai-btn-shadow);
-}
-
-.radar-hero__copy {
-  min-width: 0;
-}
-
-.radar-hero__eyebrow {
-  display: inline-flex;
   align-items: center;
-  padding: 3px 11px;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: var(--radar-accent-teal);
-  background: var(--radar-active-bg);
-  border: 1.5px solid var(--ai-border);
-  border-radius: 999px;
+  justify-content: space-between;
+  gap: 12px 16px;
 }
 
-.radar-hero__title {
-  margin: 8px 0 0;
-  font-size: 27px;
+.radar-topbar__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.radar-topbar__title {
+  margin: 0;
+  font-size: 26px;
   font-weight: 900;
   line-height: 1.2;
+  letter-spacing: 0.3px;
   color: var(--ai-text);
 }
 
-.radar-hero__desc {
-  margin: 6px 0 0;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--ai-text-2);
-  line-height: 1.5;
-}
-
-.radar-hero__updated {
-  font-weight: 800;
-}
-
-.radar-hero__actions {
+.radar-topbar__right {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 10px 12px;
+}
+
+.radar-mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: var(--radar-surface);
+  border: 2px solid var(--ai-border);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 0 var(--ai-btn-shadow);
+}
+
+.radar-mode-switcher__btn {
+  min-height: 36px;
+  padding: 6px 18px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ai-text);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    transform 0.16s ease;
+
+  &:hover:not([aria-pressed="true"]) {
+    background: var(--radar-active-bg);
+    transform: translateY(-1px);
+  }
+
+  &[aria-pressed="true"] {
+    background: #147d71;
+    color: #fffef4;
+    box-shadow: inset 0 -2px rgba(17, 94, 81, 0.35);
+  }
+}
+
+.radar-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.radar-source-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.radar-source-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ai-text-2);
+  cursor: pointer;
+  background: var(--radar-surface);
+  border: 2px solid var(--ai-border);
+  border-radius: 999px;
+}
+
+.radar-source-tab--active {
+  background: #147d71;
+  border-color: var(--ai-outline);
+  color: #fffef6;
+}
+
+.radar-source-tab__count {
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
 }
 
 .radar-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 10px 18px;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 15px;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
   line-height: 1;
   color: var(--ai-text);
   cursor: pointer;
   background: var(--ai-btn-face);
-  border: 2.5px solid var(--ai-outline);
-  border-radius: 50px;
-  box-shadow: 0 4px 0 0 var(--ai-btn-shadow);
+  border: 2px solid var(--ai-outline);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 0 var(--ai-btn-shadow);
   transition:
     transform 0.16s ease,
     box-shadow 0.16s ease,
@@ -1007,16 +1271,16 @@ onUnmounted(() => {
     border-color: var(--ai-primary);
     color: var(--radar-accent-teal);
     transform: translateY(-1px);
-    box-shadow: 0 5px 0 0 var(--ai-btn-shadow);
+    box-shadow: 0 4px 0 0 var(--ai-btn-shadow);
   }
 
   &:active:not(:disabled) {
-    transform: translateY(3px);
+    transform: translateY(2px);
     box-shadow: 0 1px 0 0 var(--ai-btn-shadow);
   }
 
   &:disabled {
-    opacity: 0.52;
+    opacity: 0.5;
     cursor: not-allowed;
   }
 }
@@ -1024,15 +1288,7 @@ onUnmounted(() => {
 .radar-action-btn--primary {
   background: #f8f8f0;
   color: #794f27;
-  box-shadow: 0 5px 0 0 #bdaea0;
-
-  &:hover:not(:disabled) {
-    box-shadow: 0 6px 0 0 #bdaea0;
-  }
-
-  &:active:not(:disabled) {
-    box-shadow: 0 1px 0 0 #bdaea0;
-  }
+  box-shadow: 0 4px 0 0 #bdaea0;
 }
 
 .radar-spin {
@@ -1048,123 +1304,28 @@ onUnmounted(() => {
   }
 }
 
-.radar-hero__controls {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 16px;
-  margin-top: 18px;
-  border-top: 2px dashed var(--ai-border);
-}
-
-.radar-hero__row {
+/* 名录标题行 */
+.radar-list-heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 2px 4px 0;
 }
 
-.radar-hero__label {
-  flex-shrink: 0;
-  font-size: 13px;
+.radar-list-heading__title {
+  margin: 0;
+  font-size: 18px;
   font-weight: 900;
-  color: var(--ai-text-2);
-  min-width: 56px;
+  color: var(--ai-text);
 }
 
-.radar-source-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.radar-source-tabs__skeleton {
-  width: 160px;
-  height: 38px;
-  border-radius: 999px;
-  background: var(--radar-surface-soft);
-}
-
-.radar-source-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
-  font-family: inherit;
-  font-size: 13.5px;
-  font-weight: 900;
-  color: var(--ai-text-2);
-  cursor: pointer;
-  background: var(--radar-surface-soft);
-  border: 2.5px solid var(--ai-border);
-  border-radius: 999px;
-  transition:
-    transform 0.16s ease,
-    border-color 0.18s ease,
-    background 0.18s ease,
-    color 0.18s ease;
-
-  &:hover {
-    color: var(--ai-text);
-    border-color: var(--ai-primary);
-    transform: translateY(-1px);
-  }
-}
-
-.radar-source-tab--active {
-  background: #19c8b9;
-  border-color: var(--ai-outline);
-  color: #fffef6;
-  box-shadow: 0 3px 0 0 #118c81;
-
-  &:hover {
-    color: #fffef6;
-  }
-
-  .radar-source-tab__dot {
-    background: #fffef6;
-  }
-
-  .radar-source-tab__count {
-    background: #fffef6;
-    color: #0d7a70;
-  }
-}
-
-.radar-source-tab__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ai-primary);
-}
-
-.radar-source-tab__count {
-  padding: 1px 8px;
-  font-family: Nunito, sans-serif;
-  font-size: 11.5px;
-  font-weight: 900;
-  background: rgba(121, 79, 39, 0.1);
-  border-radius: 999px;
-}
-
-.radar-batch-select-wrap {
-  width: 340px;
-  max-width: 100%;
-
-  :deep(.asel__trigger) {
-    min-height: 40px;
-    border: 2.5px solid var(--ai-border);
-    border-radius: 16px;
-    background: var(--radar-input-bg);
-    box-shadow: 0 3px 0 0 var(--ai-btn-shadow);
-  }
-}
-
-.radar-hero__batch-note {
+.radar-list-heading__range {
   font-size: 12.5px;
   font-weight: 700;
   color: var(--ai-text-2);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 404 / 错误 / 空状态面板 */
@@ -1176,12 +1337,12 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: 46px 24px;
+  padding: 42px 24px;
   text-align: center;
   background: var(--radar-surface);
   border: 3px solid var(--ai-outline);
-  border-radius: 28px;
-  box-shadow: 0 6px 0 0 var(--ai-btn-shadow);
+  border-radius: 26px;
+  box-shadow: 0 5px 0 0 var(--ai-btn-shadow);
 }
 
 .radar-not-found__code {
@@ -1231,7 +1392,7 @@ onUnmounted(() => {
   padding: 24px;
   background: var(--radar-surface);
   border: 3px solid var(--ai-outline);
-  border-radius: 28px;
+  border-radius: 26px;
   box-shadow: 0 5px 0 0 var(--ai-btn-shadow);
 }
 
@@ -1256,103 +1417,128 @@ onUnmounted(() => {
   border-radius: 18px;
 }
 
-/* 分页加载更多条 */
-.radar-pagination-bar {
+/* 底部统计注记 + 分页器 */
+.radar-list-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 16px 22px;
+  padding: 14px 20px;
   background: var(--radar-surface);
-  border: 3px solid var(--ai-outline);
-  border-radius: 24px;
-  box-shadow: 0 5px 0 0 var(--ai-btn-shadow);
+  border: 2.5px solid var(--ai-outline);
+  border-radius: 22px;
+  box-shadow: 0 4px 0 0 var(--ai-btn-shadow);
 }
 
-.radar-pagination-bar__info {
-  font-size: 13.5px;
-  font-weight: 800;
+.radar-list-footer__notice {
+  font-size: 13px;
+  font-weight: 700;
   color: var(--ai-text-2);
 }
 
-.radar-pagination-bar__btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.radar-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ai-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-pager__btn {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 36px;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ai-text);
+  background: var(--ai-btn-face);
+  border: 2px solid var(--ai-border);
+  border-radius: 50%;
+  box-shadow: 0 2px 0 0 var(--ai-btn-shadow);
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    transform 0.16s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--ai-primary);
+    background: var(--radar-active-bg);
+    transform: translateY(-1px);
+  }
+
+  &:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+}
+
+.radar-pager__indicator {
+  min-width: 54px;
+  text-align: center;
 }
 
 // 夜间模式覆盖
-.radar-page--night .radar-hero__emblem {
-  background: linear-gradient(135deg, #1b3a4b 0%, #3a3220 100%);
-}
-
 .radar-page--night .radar-action-btn--primary {
   background: #283868;
   color: #fffdec;
-  box-shadow: 0 5px 0 0 #0a1024;
+  box-shadow: 0 4px 0 0 #0a1024;
 
   &:hover:not(:disabled) {
     color: #8bf3e9;
-    box-shadow: 0 6px 0 0 #0a1024;
-  }
-
-  &:active:not(:disabled) {
-    box-shadow: 0 1px 0 0 #0a1024;
   }
 }
 
-.radar-page--night .radar-source-tab--active {
+.radar-page--night .radar-mode-switcher__btn[aria-pressed="true"] {
   background: #19c8b9;
   color: #0b2221;
-  box-shadow: 0 3px 0 0 #0c6961;
-
-  .radar-source-tab__dot {
-    background: #0b2221;
-  }
-
-  .radar-source-tab__count {
-    background: #fffef6;
-    color: #0b2221;
-  }
 }
 
-.radar-page--night .radar-batch-select-wrap {
-  :deep(.asel__trigger) {
-    background: #1c284b;
-    border-color: #364572;
-  }
-
-  :deep(.asel__value) {
-    color: #fffdec;
-  }
-
-  :deep(.asel__placeholder) {
-    color: #8b99c4;
-  }
-
-  :deep(.asel__arrow) {
-    color: #a9b3d8;
+@media (max-width: 1540px) {
+  .radar-list-footer {
+    padding-right: 100px;
   }
 }
 
 @media (max-width: 767px) {
   .radar-shell {
-    padding: 18px 12px 48px;
+    padding: 16px 12px 148px;
     gap: 14px;
   }
 
-  .radar-hero {
-    padding: 18px 16px 16px;
-    border-radius: 22px;
-  }
-
-  .radar-hero__title {
+  .radar-topbar__title {
     font-size: 22px;
   }
 
-  .radar-batch-select-wrap {
+  .radar-topbar__right {
     width: 100%;
+    justify-content: space-between;
+  }
+
+  .radar-mode-switcher {
+    flex: 1 0 100%;
+  }
+
+  .radar-mode-switcher__btn {
+    flex: 1 1 auto;
+    padding: 6px 10px;
+  }
+
+  .radar-topbar__actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .radar-list-footer {
+    padding-right: 20px;
+    justify-content: center;
+    text-align: center;
   }
 }
 
@@ -1447,7 +1633,6 @@ onUnmounted(() => {
   transform: translateY(14px) scale(0.92);
 }
 
-// 悬浮操作组夜间高对比适配
 .radar-page--night .radar-float-btn {
   color: #fffdec;
   background: #223058;

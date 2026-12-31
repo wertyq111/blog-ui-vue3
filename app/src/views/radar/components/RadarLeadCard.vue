@@ -67,7 +67,7 @@
 
         <div class="radar-lead-card__wood-tag">
           <span>{{ cardCode }}</span>
-          <template v-if="company.review_method">
+          <template v-if="loggedIn && company.review_method">
             <span class="radar-lead-card__wood-dot">·</span>
             <span>{{ company.review_method }}</span>
           </template>
@@ -96,7 +96,7 @@
         </span>
         <p class="radar-warn-banner__text">
           <strong>集团关联防撞单提醒：</strong>
-          本批同时产出
+          同时收录
           <strong>{{ company.group_siblings.join("、") }}</strong>
           ，分配电销时请归口同一人跟进。
         </p>
@@ -191,7 +191,7 @@
           <div class="radar-contact-item__row">
             <span class="radar-contact-item__kind radar-contact-item__kind--mail">
               <AnimalMenuIcon name="radar-mail" :size="18" />
-              <span>{{ mail.usage ? `核实邮箱 · ${mail.usage}` : "V3.6 核实业务邮箱" }}</span>
+              <span>{{ mail.usage ? `核实邮箱 · ${mail.usage}` : "核实业务邮箱" }}</span>
             </span>
 
             <strong class="radar-contact-item__value">{{ mail.email }}</strong>
@@ -246,10 +246,15 @@
 
           <span class="radar-lead-card__trace-sep">·</span>
           <span class="radar-lead-card__trace-id">
+            {{ company.first_formal_date ? `入库日 ${company.first_formal_date}` : "历史收录" }}
+          </span>
+
+          <span class="radar-lead-card__trace-sep">·</span>
+          <span class="radar-lead-card__trace-id">
             编号 {{ company.sub_id || company.lead_key }}
           </span>
 
-          <template v-if="displayBatches.length">
+          <template v-if="loggedIn && displayBatches.length">
             <span class="radar-lead-card__trace-sep">·</span>
             <span
               v-for="batchKey in displayBatches"
