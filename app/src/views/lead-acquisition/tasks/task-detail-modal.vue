@@ -139,12 +139,19 @@
           class="lead-resume-panel"
         >
           <div class="lead-resume-panel__title">恢复执行选项</div>
+          <p v-if="boundTavily" class="lead-warn-txt">
+            续跑沿用 Tavily 账户 {{ boundTavily.alias || boundTavily.accountId }} 和原密钥版本。
+            若原密钥已失效，不能改用其他密钥续跑。
+          </p>
           <div class="lead-resume-checks">
             <label class="lead-check-label">
               <input v-model="resumeRebindSameOwner" type="checkbox" />
               <span>
-                重新绑定同归属有效密钥 (<code>rebind_same_owner</code>)
-                <strong v-if="task.pauseReason === 'account_key_revoked'" class="lead-warn-txt">
+                重新绑定同归属有效密钥{{ boundTavily ? "（不含 Tavily）" : "" }}
+                <strong
+                  v-if="task.pauseReason === 'account_key_revoked' && !boundTavily"
+                  class="lead-warn-txt"
+                >
                   （当前因绑定密钥吊销暂停，必须勾选）
                 </strong>
               </span>
@@ -384,17 +391,29 @@ const usageSummaryEntries = computed(() => {
   return entries;
 });
 
+const boundAccounts = computed(
+  () =>
+    task.value?.accountBindingJson?.accounts as
+      | Record<
+          string,
+          {
+            alias?: string;
+            accountId?: string;
+            account_id?: string;
+            keyVersion?: number;
+            key_version?: number;
+          }
+        >
+      | undefined
+);
+const boundTavily = computed(() => boundAccounts.value?.tavily);
 const bindingSummaryList = computed<string[]>(() => {
-  const binding = task.value?.accountBindingJson as Record<string, any> | null;
-  if (!binding || typeof binding !== "object") return [];
-  const accounts = binding.accounts;
-  if (!accounts || typeof accounts !== "object") return [];
   const out: string[] = [];
-  for (const [prov, info] of Object.entries(accounts)) {
+  for (const [prov, info] of Object.entries(boundAccounts.value || {})) {
     if (info && typeof info === "object") {
-      const accId = (info as any).accountId || (info as any).account_id || "";
-      const ver = (info as any).keyVersion ?? (info as any).key_version ?? "";
-      out.push(`${prov}: ${accId}${ver !== "" ? ` (v${ver})` : ""}`);
+      const label = info.alias || info.accountId || info.account_id;
+      const version = info.keyVersion ?? info.key_version;
+      out.push(`${prov}: ${label}${version != null ? ` (v${version})` : ""}`);
     }
   }
   return out;
@@ -410,7 +429,7 @@ function eventTagType(eventType: string): AnimalTagType {
 }
 
 function syncResumeDefaults(current: LeadRadarTaskItem): void {
-  resumeRebindSameOwner.value = current.pauseReason === "account_key_revoked";
+  resumeRebindSameOwner.value = current.pauseReason === "account_key_revoked" && !boundTavily.value;
   resumeOverridePureProgram.value = false;
 }
 

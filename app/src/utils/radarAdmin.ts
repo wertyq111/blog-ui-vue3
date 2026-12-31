@@ -126,7 +126,11 @@ export const OWNER_LABELS: Record<string, string> = {
 
 export const PAUSE_REASON_LABELS: Record<string, string> = {
   user_requested: "人工暂停",
-  account_key_revoked: "绑定密钥已吊销或失效（需同归属重绑后恢复）",
+  account_key_revoked: "绑定密钥已吊销或失效，请核对原账户",
+  tavily_quota_exhausted: "Tavily 额度已耗尽，待原账户额度恢复后再续跑",
+  tavily_quota_unavailable: "暂时无法核实 Tavily 额度，请稍后用原账户续跑",
+  tavily_service_unavailable: "Tavily 服务暂不可用，请稍后用原账户续跑",
+  tavily_account_restricted: "Tavily 账户受限，请先检查原账户及密钥状态",
   owner_switched_to_company: "费用归属已切换至公司账户，历史个人任务已冻结",
   decision_engine_not_configured: "AI 决策服务未配置或暂不可用",
   decision_failed: "AI 决策阶段调用异常",
@@ -249,6 +253,7 @@ export function isAiRelatedPause(pauseReason?: string | null, decisionMode?: str
   if (decisionMode !== "deepseek") return false;
   if (!pauseReason) return true;
   const lower = pauseReason.toLowerCase();
+  if (lower.startsWith("tavily_")) return false;
   return (
     lower.includes("decision") ||
     lower.includes("siliconflow") ||

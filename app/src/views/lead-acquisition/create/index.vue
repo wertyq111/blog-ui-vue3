@@ -319,6 +319,63 @@
           />
         </div>
 
+        <div v-if="mayUseTavily" class="lead-form-item lead-form-item--full">
+          <div class="tavily-heading">
+            <span class="lead-form-label">
+              本批 Tavily 账户
+              <span v-if="needsTavily" class="lead-req">*</span>
+            </span>
+            <Button
+              type="default"
+              size="small"
+              :loading="refreshingAccounts"
+              @click="refreshAccounts"
+            >
+              刷新账户与额度记录
+            </Button>
+          </div>
+          <div
+            v-if="tavilyAccounts.length"
+            class="tavily-options"
+            role="radiogroup"
+            aria-label="本批 Tavily 账户"
+          >
+            <label
+              v-for="account in tavilyAccounts"
+              :key="account.account_id"
+              class="tavily-option"
+              :class="{ selected: form.tavily_account_id === account.account_id }"
+            >
+              <input
+                v-model="form.tavily_account_id"
+                type="radio"
+                name="tavily-account"
+                :value="account.account_id"
+                :disabled="account.remaining === 0 || refreshingAccounts || submitting"
+              />
+              <span>
+                <strong>{{ account.alias }}</strong>
+                <small>
+                  {{
+                    account.remaining === 0
+                      ? "额度耗尽"
+                      : account.remaining == null
+                        ? "额度未知"
+                        : "可用"
+                  }}
+                  · 剩余 {{ account.remaining ?? "未知" }} / {{ account.plan_limit ?? "未知" }}
+                </small>
+                <small v-if="account.checked_at">
+                  上次校验 {{ new Date(account.checked_at).toLocaleString("zh-CN") }}
+                </small>
+              </span>
+            </label>
+          </div>
+          <div class="lead-readonly-hint">
+            {{ tavilyHint }}
+          </div>
+        </div>
+
         <!-- 行 6：匹配模式 / 同步可见性 -->
         <div class="lead-form-item">
           <label class="lead-form-label">匹配模式 (match_mode)</label>
@@ -540,6 +597,7 @@ interface LaunchFormState {
   match_mode: LeadRadarMatchMode;
   target: number;
   search_provider: LeadRadarSearchProvider;
+  tavily_account_id: string;
   max_searches: number;
   decision_mode: LeadRadarDecisionFormMode;
   visibility: LeadRadarVisibility;
@@ -568,6 +626,7 @@ function createInitialForm(defaultMaxSearches = 100): LaunchFormState {
     match_mode: "tiered",
     target: 20,
     search_provider: "auto",
+    tavily_account_id: "",
     max_searches: defaultMaxSearches,
     decision_mode: "none",
     visibility: "private",
@@ -613,6 +672,44 @@ const modeOptions = computed(() => {
     ? capabilities.value.modes
     : (["autonomous", "material_reverse", "product", "category27", "item", "query", "url", "all27"] as LeadRadarTaskMode[]);
   return list.map((m) => ({ key: m, label: TASK_MODE_LABELS[m] || m }));
+});
+
+const refreshingAccounts = ref(false);
+const mayUseTavily = computed(() => ["tavily", "auto", "smart"].includes(form.search_provider));
+const tavilyAccounts = computed(() => capabilities.value?.tavily_accounts ?? []);
+const needsTavily = computed(
+  () => mayUseTavily.value && (form.search_provider === "tavily" || tavilyAccounts.value.length > 0)
+);
+const tavilyHint = computed(() => {
+  if (!capabilities.value?.tavily_accounts) return "未获取到账户信息，请刷新重试";
+  if (tavilyAccounts.value.length)
+    return "请手选本批账户。首次搜索前复核额度，耗尽即暂停，续跑沿用原账户。";
+  return needsTavily.value
+    ? "当前费用归属下没有可用的 Tavily 账户"
+    : "当前费用归属下没有 Tavily 账户，本批不使用 Tavily。";
+});
+
+async function refreshAccounts(): Promise<void> {
+  refreshingAccounts.value = true;
+  try {
+    capabilities.value = await RadarAdminAPI.getCapabilities();
+  } catch {
+    capabilities.value = null;
+  } finally {
+    refreshingAccounts.value = false;
+  }
+}
+
+watch(
+  () => form.search_provider,
+  () => {
+    form.tavily_account_id = "";
+  }
+);
+watch(tavilyAccounts, (accounts) => {
+  if (!accounts.some((a) => a.account_id === form.tavily_account_id && a.remaining !== 0)) {
+    form.tavily_account_id = "";
+  }
 });
 
 const searchProviderOptions = computed(() => {
@@ -792,6 +889,19 @@ const readinessWarnings = computed<string[]>(() => {
 });
 
 const formValidationError = computed<string>(() => {
+  if (mayUseTavily.value) {
+    if (initLoading.value || refreshingAccounts.value) return "正在读取 Tavily 账户";
+    if (!capabilities.value?.tavily_accounts || (needsTavily.value && !tavilyAccounts.value.length))
+      return tavilyHint.value;
+    if (
+      needsTavily.value &&
+      !tavilyAccounts.value.some(
+        (a) => a.account_id === form.tavily_account_id && a.remaining !== 0
+      )
+    ) {
+      return "请选择本批使用的 Tavily 账户";
+    }
+  }
   if (form.mode === "material_reverse" && !form.material.trim()) return "请填写目标上游原料 (material)";
   if (form.mode === "product" && !form.product.trim()) return "请填写目标产品词 (product)";
   if (form.mode === "category27" && !form.category27.trim()) return "请填写 27 大类目名称";
@@ -940,6 +1050,8 @@ function handleResetDraft(): void {
 }
 
 function handleStartNextDraft(): void {
+  form.tavily_account_id = "";
+  if (mayUseTavily.value) void refreshAccounts();
   submittedTask.value = null;
   draftTaskId.value = generateDraftTaskId();
 }
@@ -960,6 +1072,7 @@ function buildCreatePayload(): RadarTaskCreatePayload {
     visibility: form.visibility,
   };
 
+  if (needsTavily.value) payload.tavily_account_id = form.tavily_account_id;
   if (form.mode === "material_reverse") payload.material = form.material.trim();
   if (form.mode === "product") payload.product = form.product.trim();
   if (form.mode === "category27") payload.category27 = form.category27.trim();
@@ -995,6 +1108,7 @@ async function handleSubmitTask(): Promise<void> {
   try {
     const res = await RadarAdminAPI.createTask(buildCreatePayload());
     submittedTask.value = res;
+    form.tavily_account_id = "";
     if (res.idempotentReplay) {
       message.info(`命中幂等重放，任务 ${res.taskId} 已在队列中`);
     } else {
@@ -1222,6 +1336,52 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.tavily-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tavily-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 258px), 1fr));
+  gap: 10px;
+}
+
+.tavily-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  color: var(--ai-text);
+  cursor: pointer;
+  background: white;
+  border: 2px solid var(--ai-border);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+
+  input {
+    accent-color: var(--ai-leaf-d);
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+  }
+
+  &:has(:disabled) {
+    cursor: not-allowed;
+    opacity: 0.65;
+  }
+
+  &.selected {
+    background: #f3faea;
+    border-color: var(--ai-leaf);
+  }
 }
 
 .lead-form-item--full {

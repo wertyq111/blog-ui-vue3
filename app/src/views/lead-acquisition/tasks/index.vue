@@ -153,7 +153,7 @@
                   {{ getTaskStatusMeta(row.status).label }}
                 </AnimalTag>
                 <div v-if="row.pauseReason" class="lead-row-hint" :title="getPauseReasonText(row.pauseReason)">
-                  {{ row.pauseReason }}
+                  {{ getPauseReasonText(row.pauseReason) }}
                 </div>
               </td>
               <td>

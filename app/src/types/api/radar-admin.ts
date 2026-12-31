@@ -169,11 +169,20 @@ export interface RadarIncompatibleRule {
   reason: string;
 }
 
+export interface RadarTavilyAccount {
+  account_id: string;
+  alias: string;
+  remaining: number | null;
+  plan_limit: number | null;
+  checked_at: string | null;
+}
+
 export interface RadarAdminCapabilities {
   sources: string[];
   default_source: string;
   modes: LeadRadarTaskMode[];
   search_providers: LeadRadarSearchProvider[];
+  tavily_accounts: RadarTavilyAccount[];
   decision_modes: LeadRadarDecisionMode[];
   account_owners: LeadRadarAccountOwner[];
   roles: string[];
@@ -271,6 +280,7 @@ export interface RadarTaskCreatePayload {
   region?: string[];
   target?: number;
   search_provider?: LeadRadarSearchProvider;
+  tavily_account_id?: string;
   max_searches?: number;
   decision_mode?: LeadRadarDecisionFormMode;
   role?: string;
