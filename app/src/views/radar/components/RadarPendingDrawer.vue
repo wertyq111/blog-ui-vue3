@@ -1,6 +1,6 @@
 <!-- 单批次待核实 / 待补查候选池折叠抽屉 -->
 <template>
-  <section class="radar-pending" aria-label="本批待核实候选池">
+  <section id="radar-pending-drawer" class="radar-pending" aria-label="本批待核实候选池">
     <button
       type="button"
       class="radar-pending__header"
@@ -90,7 +90,6 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
 import type { RadarPendingItem } from "@/types/api/radar";
 
 defineOptions({ name: "RadarPendingDrawer" });
@@ -100,7 +99,7 @@ defineProps<{
   items: RadarPendingItem[];
 }>();
 
-const expanded = ref(false);
+const expanded = defineModel<boolean>("expanded", { default: false });
 </script>
 
 <style scoped lang="scss">

@@ -143,6 +143,97 @@ export const LEAD_RADAR_GLYPHS: Record<string, string> = {
     '<path class="s" d="M16.8 17.4 V13.8 M15.2 15.2 L16.8 13.6 L18.4 15.2" style="stroke:#fffaf0"/>' +
     "</g>" +
     '<path class="am-spark" d="M18.8 5.2 l.35 .95 .95.35-.95.35-.35.95-.35-.95-.95-.35.95-.35z" fill="var(--am-yellow)"/>',
+
+  // 13 智能获客顶级目录：动森雷达天线台 + 绿叶基座 + 脉冲信号波
+  "menu-lead-acquisition":
+    '<g class="am-bob">' +
+    '<path class="sf" d="M6.4 19.6 H17.6 L15.6 16.4 H8.4 Z" fill="var(--am-leaf)"/>' +
+    '<path class="s" d="M12 16.4 V13.2"/>' +
+    '<path class="sf" d="M5.6 11.4 A6.6 6.6 0 0 0 15 11.4 L10.3 6.7 Z" fill="#fffaf0"/>' +
+    '<path class="sf" d="M7.3 10.6 A4.4 4.4 0 0 0 13.5 10.6 L10.4 7.5 Z" fill="var(--am-teal)"/>' +
+    '<line class="s" x1="11.2" y1="8.8" x2="14.6" y2="5.4"/>' +
+    '<circle class="am-glow sf" cx="15.2" cy="4.8" r="1.45" fill="var(--am-red)"/>' +
+    "</g>" +
+    '<path class="am-lite1 s" d="M16.5 8.4 A4.2 4.2 0 0 1 18.8 11.6" style="stroke:var(--am-teal)"/>' +
+    '<path class="am-spark" d="M5 5.2 l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z" fill="var(--am-yellow)"/>',
+
+  // 14 获客概览：奶油看板 + 递进柱状图 + 绿叶角标
+  "menu-lead-overview":
+    '<g class="am-bob">' +
+    '<rect class="sf" x="3.8" y="4.4" width="16.4" height="14.4" rx="2.4" fill="#fffaf0"/>' +
+    '<rect class="sf" x="5.4" y="5.8" width="13.2" height="2.4" rx=".8" fill="var(--am-teal)"/>' +
+    '<rect class="am-bar1 sf" x="6.4" y="13" width="2.4" height="4" rx=".6" fill="var(--am-leaf)" style="transform-origin:bottom center"/>' +
+    '<rect class="am-bar2 sf" x="10.8" y="10.8" width="2.4" height="6.2" rx=".6" fill="var(--am-yellow)" style="transform-origin:bottom center"/>' +
+    '<rect class="am-bar3 sf" x="15.2" y="9.4" width="2.4" height="7.6" rx=".6" fill="var(--am-orange)" style="transform-origin:bottom center"/>' +
+    "</g>" +
+    '<path class="am-spark" d="M19 3.6 l.4 1 1 .4-1 .4-.4 1-.4-1-1-.4 1-.4z" fill="var(--am-yellow)"/>',
+
+  // 15 发起获客：暖蓝纸飞机 + 发射轨迹 + 闪星
+  "menu-lead-create":
+    '<g class="am-bob">' +
+    '<path class="sf" d="M3.8 11.4 L20 4.6 L16.2 19.2 L11.4 14.8 Z" fill="var(--am-blue)"/>' +
+    '<path class="sf" d="M20 4.6 L11.4 14.8 L11.2 19.2 L14.1 16.9" fill="#dff1f8"/>' +
+    "</g>" +
+    '<path class="am-lite1 s" d="M4.2 17 Q6.6 16.2 8.4 17.8" style="stroke:var(--am-teal)"/>' +
+    '<path class="am-spark" d="M6.4 5 l.45 1.05 1.05.45-1.05.45-.45 1.05-.45-1.05-1.05-.45 1.05-.45z" fill="var(--am-yellow)"/>',
+
+  // 16 任务中心：动森手账板 + 进度条 + 绿叶对勾徽章
+  "menu-lead-tasks":
+    '<g class="am-bob">' +
+    '<rect class="sf" x="4.4" y="4.2" width="13.4" height="16" rx="2.2" fill="#fffaf0"/>' +
+    '<rect class="sf" x="7.8" y="3.2" width="6.6" height="2.6" rx="1" fill="var(--am-wood)"/>' +
+    '<line class="am-lite1 s" x1="7.2" y1="9.6" x2="14.8" y2="9.6"/>' +
+    '<line class="am-lite2 s" x1="7.2" y1="12.8" x2="13.2" y2="12.8"/>' +
+    '<line class="am-lite3 s" x1="7.2" y1="16" x2="11.6" y2="16"/>' +
+    "</g>" +
+    '<g class="am-glow">' +
+    '<circle class="sf" cx="17.2" cy="16.4" r="3.4" fill="var(--am-leaf)"/>' +
+    '<path class="s" d="M15.8 16.5 L16.8 17.6 L18.8 15.3" style="stroke:#fffaf0"/>' +
+    "</g>",
+
+  // 17 获客雷达：客户手账卡 + 探查放大镜
+  "menu-lead-radar":
+    '<g class="am-bob">' +
+    '<rect class="sf" x="4" y="4.2" width="11.6" height="14.8" rx="2" fill="#fffaf0"/>' +
+    '<rect class="sf" x="6" y="6.4" width="7.6" height="2.4" rx=".8" fill="var(--am-teal)"/>' +
+    '<line class="am-lite1 s" x1="6.4" y1="11.6" x2="12.2" y2="11.6"/>' +
+    '<line class="am-lite2 s" x1="6.4" y1="14.6" x2="10.6" y2="14.6"/>' +
+    "</g>" +
+    '<g class="am-wiggle">' +
+    '<circle class="sf" cx="15.2" cy="13.8" r="3.8" fill="#dff1f8"/>' +
+    '<circle class="am-glow" cx="14.3" cy="12.7" r="1.2" fill="#fffaf0"/>' +
+    '<line class="s" x1="18.1" y1="16.7" x2="20.6" y2="19.2"/>' +
+    "</g>",
+
+  // 18 用量与成本：铃钱袋 + 星闪金币
+  "menu-lead-usage":
+    '<g class="am-bob">' +
+    '<path class="am-swing sf" d="M9.4 6.8 C9.4 5.2 14.6 5.2 14.6 6.8 C16.2 6.8 16.2 8.4 14.6 8.4 H9.4 C7.8 8.4 7.8 6.8 9.4 6.8 Z" fill="var(--am-red)" style="transform-origin:12px 7px"/>' +
+    '<path class="sf" d="M8.2 8 H15.8 C18.1 8 20 10.6 20 14.4 C20 18.6 16.6 20.6 12 20.6 C7.4 20.6 4 18.6 4 14.4 C4 10.6 5.9 8 8.2 8 Z" fill="var(--am-yellow)"/>' +
+    '<circle class="sf" cx="12" cy="14.2" r="3.1" fill="#ffe08a"/>' +
+    '<path class="am-spark" d="M12 12.1 l.55 1.3 1.4.2-1 1 .25 1.4-1.2-.7-1.2.7.25-1.4-1-1 1.4-.2z" fill="var(--am-orange)"/>' +
+    "</g>",
+
+  // 19 API 密钥管理：动森金钥匙 + 安全木盾
+  "menu-lead-accounts":
+    '<g class="am-bob">' +
+    '<path class="sf" d="M12 3.8 L18.8 6.4 V11.4 C18.8 15.8 15.8 18.8 12 20.2 C8.2 18.8 5.2 15.8 5.2 11.4 V6.4 Z" fill="var(--am-wood)"/>' +
+    '<path class="sf" d="M12 5.6 L16.8 7.6 V11.2 C16.8 14.4 14.7 16.6 12 17.8 C9.3 16.6 7.2 14.4 7.2 11.2 V7.6 Z" fill="#fffaf0"/>' +
+    "</g>" +
+    '<g class="am-glow">' +
+    '<circle class="sf" cx="10.4" cy="11.6" r="2.2" fill="var(--am-yellow)"/>' +
+    '<path class="s" d="M12.6 11.6 H16.2 M14.8 11.6 V13.4" style="stroke:var(--am-orange)"/>' +
+    "</g>" +
+    '<path class="am-spark" d="M18.8 4.2 l.35 .95 .95.35-.95.35-.35.95-.35-.95-.95-.35.95-.35z" fill="var(--am-yellow)"/>',
+
+  // 20 获客设置：暖木齿轮 + 中心薄荷核
+  "menu-lead-settings":
+    '<g class="am-spin4">' +
+    '<circle class="sf" cx="12" cy="12" r="5.6" fill="var(--am-wood)"/>' +
+    '<path class="s" d="M12 4.2 V6.2 M12 17.8 V19.8 M4.2 12 H6.2 M17.8 12 H19.8 M6.5 6.5 L8 8 M16 16 L17.5 17.5 M17.5 6.5 L16 8 M8 16 L6.5 17.5"/>' +
+    '<circle class="sf" cx="12" cy="12" r="2.6" fill="var(--am-teal)"/>' +
+    "</g>" +
+    '<circle class="am-glow" cx="12" cy="12" r="1.1" fill="#fffaf0"/>',
 };
 
 export type LeadRadarGlyphName = keyof typeof LEAD_RADAR_GLYPHS;

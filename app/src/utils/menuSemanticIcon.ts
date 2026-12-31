@@ -61,6 +61,15 @@ const PATH_MAP: Record<string, string> = {
   "/tobacco/tobacco-yun": "menu-tobacco-yun",
   "/tobacco/tobacco-supply": "menu-tobacco-supply",
   "/tobacco/tobacco-order-inspect": "menu-tobacco-order-inspect",
+  // 智能获客中心
+  "/lead-acquisition": "menu-lead-acquisition",
+  "/lead-acquisition/overview": "menu-lead-overview",
+  "/lead-acquisition/create": "menu-lead-create",
+  "/lead-acquisition/tasks": "menu-lead-tasks",
+  "/lead-acquisition/radar": "menu-lead-radar",
+  "/lead-acquisition/usage": "menu-lead-usage",
+  "/lead-acquisition/accounts": "menu-lead-accounts",
+  "/lead-acquisition/settings": "menu-lead-settings",
   // 以下菜单远端当前不存在，预留映射（重新启用即生效）
   "/system/level": "menu-level",
   "/system/position": "menu-position",
@@ -98,6 +107,9 @@ export const MENU_ICON_NAMES: string[] = [
   "menu-tobacco", "menu-tobacco-customer", "menu-tobacco-order",
   "menu-tobacco-designated", "menu-tobacco-supplement", "menu-tobacco-yun",
   "menu-tobacco-supply", "menu-tobacco-order-inspect",
+  // 智能获客中心
+  "menu-lead-acquisition", "menu-lead-overview", "menu-lead-create", "menu-lead-tasks",
+  "menu-lead-radar", "menu-lead-usage", "menu-lead-accounts", "menu-lead-settings",
   // 其它（部分远端预留）
   "menu-level", "menu-position", "menu-dept", "menu-loginlog", "menu-operlog",
 ];

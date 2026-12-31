@@ -112,6 +112,8 @@
 .radar-contact-item:hover .amico,
 .radar-warn-banner:hover .amico,
 .radar-action-btn:hover .amico,
-.radar-float-btn:hover .amico {
+.radar-float-btn:hover .amico,
+.lead-kpi-card:hover .amico,
+.lead-quick-btn:hover .amico {
   @include amico-play;
 }

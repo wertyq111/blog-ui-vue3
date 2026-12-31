@@ -1,7 +1,11 @@
 <!-- 公开获客雷达页（小岛「本期速览」日期改版：按日新增 / 全部企业 + 品种环形图 + 岛主管理边界隔离） -->
 <template>
-  <div class="radar-page" :class="{ 'radar-page--night': isNight }">
+  <div
+    class="radar-page"
+    :class="{ 'radar-page--night': !embedded && isNight, 'radar-page--embedded': embedded }"
+  >
     <RadarNav
+      v-if="!embedded"
       :brand-name="brandName"
       :logged-in="isLoggedIn"
       :period-name="periodName"
@@ -278,6 +282,7 @@
         <!-- 岛主专属待核实候选池抽屉（未登录访客严禁展示） -->
         <RadarPendingDrawer
           v-if="isLoggedIn && pendingItems.length > 0"
+          v-model:expanded="pendingDrawerExpanded"
           :context-label="pendingContextLabel"
           :items="pendingItems"
         />
@@ -287,7 +292,7 @@
     <!-- 右下角动森悬浮快捷操作组（回总览 / 回顶部） -->
     <transition name="radar-float-fade">
       <div
-        v-if="!sourceNotFound && showFloatDock"
+        v-if="!embedded && !sourceNotFound && showFloatDock"
         class="radar-float-dock"
         role="group"
         aria-label="页面快捷定位导航"
@@ -361,7 +366,18 @@ import RadarPendingDrawer from "./components/RadarPendingDrawer.vue";
 
 defineOptions({ name: "PublicRadarPage" });
 
-usePublicPageScroll();
+const props = withDefaults(
+  defineProps<{
+    embedded?: boolean;
+  }>(),
+  {
+    embedded: false,
+  }
+);
+
+if (!props.embedded) {
+  usePublicPageScroll();
+}
 
 interface ViewFilterState {
   tierFilter: string;
@@ -503,6 +519,8 @@ const currentPage = computed<number>({
 
 /* ---- 跳转高亮、悬浮导航与外呼状态协同 ---- */
 const rosterExpanded = ref<boolean>(false);
+const pendingDrawerExpanded = ref<boolean>(false);
+const embeddedSourceKey = ref<string>("");
 const showFloatDock = ref<boolean>(false);
 const highlightedCardId = ref<number | null>(null);
 const highlightTick = ref<number>(0);
@@ -513,6 +531,9 @@ let highlightRafId: number | null = null;
 let detailRequestSeq = 0;
 
 const routeSourceKey = computed<string>(() => {
+  if (props.embedded) {
+    return embeddedSourceKey.value;
+  }
   const param = route.params.source;
   return typeof param === "string" ? param.trim() : "";
 });
@@ -720,12 +741,59 @@ function syncLocalStatusForActiveSource(): void {
 }
 
 function updateDocumentTitle(): void {
+  if (props.embedded) return;
   if (sourceNotFound.value) {
     document.title = "获客雷达源不存在 - 博客小岛";
     return;
   }
   document.title = `${activeSourceTitle.value} - 博客小岛`;
 }
+
+function readRouteBatchQuery(): string | null {
+  const raw = route.query.batch;
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  const trimmed = typeof val === "string" ? val.trim() : "";
+  return trimmed && trimmed !== "ALL" ? trimmed : null;
+}
+
+function isPendingDrawerQueryActive(): boolean {
+  const raw = route.query.drawer;
+  const val = Array.isArray(raw) ? raw[0] : raw;
+  return typeof val === "string" && val.trim().toLowerCase() === "pending";
+}
+
+function applyRouteQueryIntent(): { batchChanged: boolean; openPending: boolean } {
+  let batchChanged = false;
+  const queryBatch = readRouteBatchQuery();
+  if (queryBatch && isLoggedIn.value && selectedOwnerBatchKey.value !== queryBatch) {
+    selectedOwnerBatchKey.value = queryBatch;
+    batchChanged = true;
+  }
+  const openPending = isPendingDrawerQueryActive();
+  if (openPending) {
+    pendingDrawerExpanded.value = true;
+  }
+  return { batchChanged, openPending };
+}
+
+async function scrollToPendingDrawerIfRequested(): Promise<void> {
+  if (!isPendingDrawerQueryActive() || !isLoggedIn.value || !pendingItems.value.length) return;
+  await openPendingDrawer();
+}
+
+async function openPendingDrawer(): Promise<void> {
+  if (!isLoggedIn.value) return;
+  pendingDrawerExpanded.value = true;
+  await nextTick();
+  const el = document.getElementById("radar-pending-drawer");
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+defineExpose({
+  openPendingDrawer,
+});
 
 function reconcileActiveFilters(data: RadarSourceDetailData): void {
   const cfg = filterStates[viewMode.value];
@@ -848,12 +916,20 @@ function handleSelectSource(sourceKey: string): void {
   selectedOwnerBatchKey.value = "ALL";
   Object.assign(filterStates.day, createEmptyFilterState());
   Object.assign(filterStates.all, createEmptyFilterState());
+  if (props.embedded) {
+    embeddedSourceKey.value = sourceKey;
+    return;
+  }
   router.push(sourceKey === defaultSourceKey.value ? "/radar" : `/radar/${sourceKey}`);
 }
 
 function handleBackToDefaultSource(): void {
   selectedDate.value = null;
   selectedOwnerBatchKey.value = "ALL";
+  if (props.embedded) {
+    embeddedSourceKey.value = defaultSourceKey.value;
+    return;
+  }
   router.push("/radar");
 }
 
@@ -1025,27 +1101,50 @@ watch(activeSourceKey, () => {
 watch(isLoggedIn, (logged) => {
   if (!logged) {
     selectedOwnerBatchKey.value = "ALL";
+  } else {
+    applyRouteQueryIntent();
   }
   if (sourcesLoaded.value) {
-    fetchSourceDetail();
+    fetchSourceDetail().then(() => scrollToPendingDrawerIfRequested());
   }
 });
+
+watch(
+  () => [route.query.batch, route.query.drawer],
+  () => {
+    const { batchChanged, openPending } = applyRouteQueryIntent();
+    if (!sourcesLoaded.value) return;
+    if (batchChanged) {
+      fetchSourceDetail().then(() => {
+        if (openPending) scrollToPendingDrawerIfRequested();
+      });
+    } else if (openPending) {
+      scrollToPendingDrawerIfRequested();
+    }
+  }
+);
 
 watch([activeSourceTitle, sourceNotFound], updateDocumentTitle, { immediate: true });
 
 onMounted(async () => {
-  handleWindowScroll();
-  window.addEventListener("scroll", handleWindowScroll, { passive: true });
+  if (!props.embedded) {
+    handleWindowScroll();
+    window.addEventListener("scroll", handleWindowScroll, { passive: true });
+  }
   syncLocalStatusForActiveSource();
+  applyRouteQueryIntent();
   await fetchSources();
   await fetchSourceDetail();
+  await scrollToPendingDrawerIfRequested();
 });
 
 onUnmounted(() => {
-  window.removeEventListener("scroll", handleWindowScroll);
+  if (!props.embedded) {
+    window.removeEventListener("scroll", handleWindowScroll);
+    document.title = initialDocumentTitle;
+  }
   if (highlightTimer) clearTimeout(highlightTimer);
   if (highlightRafId !== null) cancelAnimationFrame(highlightRafId);
-  document.title = initialDocumentTitle;
 });
 </script>
 
@@ -1671,6 +1770,17 @@ onUnmounted(() => {
 
   .radar-float-btn__label {
     font-size: 10.5px;
+  }
+}
+
+.radar-page--embedded {
+  min-height: auto;
+  background: transparent;
+  background-image: none;
+
+  .radar-shell {
+    max-width: none;
+    padding: 0;
   }
 }
 
