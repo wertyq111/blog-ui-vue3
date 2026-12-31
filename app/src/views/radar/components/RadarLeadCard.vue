@@ -102,29 +102,7 @@
         </p>
       </div>
 
-      <!-- 4. V3.7 用料反推证据标签（material_relations） -->
-      <div v-if="company.material_relations?.length" class="radar-relations">
-        <span class="radar-relations__label">用料反推</span>
-        <div class="radar-relations__list">
-          <span
-            v-for="(rel, rIdx) in company.material_relations"
-            :key="`${rel.evidence_grade || ''}-${rel.product_cn || ''}-${rel.material || ''}-${rIdx}`"
-            class="radar-relation-pill"
-          >
-            <strong v-if="rel.evidence_grade" class="radar-relation-pill__grade">
-              {{ rel.evidence_grade }}
-            </strong>
-            <span>{{ rel.product_cn || "产品" }}</span>
-            <span class="radar-relation-pill__arrow">→</span>
-            <span>{{ rel.material || "原料" }}</span>
-            <span v-if="rel.supply_mode" class="radar-relation-pill__mode">
-              （{{ rel.supply_mode }}）
-            </span>
-          </span>
-        </div>
-      </div>
-
-      <!-- 5. 产品依据 & 跟进建议（双列虚线内框手账格） -->
+      <!-- 4. 产品依据 & 跟进建议（双列虚线内框手账格） -->
       <div
         v-if="company.matched_product || company.follow_advice"
         class="radar-journal-grid"
@@ -893,61 +871,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 4. V3.7 用料反推标签 */
-.radar-relations {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.radar-relations__label {
-  font-size: 12px;
-  font-weight: 900;
-  color: var(--radar-accent-teal);
-  flex-shrink: 0;
-}
-
-.radar-relations__list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.radar-relation-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  font-size: 12px;
-  font-weight: 800;
-  color: #0e6f66;
-  background: #dff8f3;
-  border: 1.5px solid #67cfc4;
-  border-radius: 999px;
-}
-
-.radar-relation-pill__grade {
-  padding: 1px 6px;
-  font-family: Nunito, sans-serif;
-  font-size: 11px;
-  font-weight: 900;
-  color: #fff;
-  background: #11a89b;
-  border-radius: 999px;
-}
-
-.radar-relation-pill__arrow {
-  font-weight: 900;
-  color: #11a89b;
-}
-
-.radar-relation-pill__mode {
-  font-weight: 700;
-  opacity: 0.85;
-}
-
-/* 5. 产品依据 & 跟进建议 双列虚线内框手账格 */
+/* 4. 产品依据 & 跟进建议 双列虚线内框手账格 */
 .radar-journal-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1329,12 +1253,6 @@ onBeforeUnmount(() => {
   strong {
     color: #fff6cf;
   }
-}
-
-.radar-page--night .radar-relation-pill {
-  background: rgba(25, 200, 185, 0.16);
-  border-color: rgba(92, 225, 214, 0.45);
-  color: #8bf3e9;
 }
 
 .radar-page--night .radar-contact-item--mail {
