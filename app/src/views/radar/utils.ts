@@ -209,7 +209,7 @@ export function buildRadarCsv(
       item.wx_pitch || "",
       getCallStatusLabel(status),
       item.sub_id || item.lead_key,
-      (item.batch_keys && item.batch_keys.length ? item.batch_keys : [item.primary_batch_key]).join(","),
+      (item.batch_keys ?? []).join(","),
     ].map(escapeCsvCell);
   });
 

@@ -344,10 +344,9 @@ const secondaryCompanyName = computed<string>(() => {
   return "";
 });
 
-const displayBatches = computed<string[]>(() => {
-  if (props.company.batch_keys?.length) return props.company.batch_keys;
-  return props.company.primary_batch_key ? [props.company.primary_batch_key] : [];
-});
+const displayBatches = computed<string[]>(() =>
+  (props.company.batch_keys ?? []).filter((key): key is string => Boolean(key))
+);
 
 const memberBadgeClass = computed<string>(() => {
   const display = props.company.member_display || props.company.member_level || "";

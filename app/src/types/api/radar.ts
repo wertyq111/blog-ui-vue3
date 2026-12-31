@@ -107,7 +107,7 @@ export interface RadarCompanyItem {
   id: number;
   source: string;
   lead_key: string;
-  primary_batch_key: string;
+  primary_batch_key: string | null;
   batch_keys: string[];
   sub_id: string | null;
   company_name: string;
