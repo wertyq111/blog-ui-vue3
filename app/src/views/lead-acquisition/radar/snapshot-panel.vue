@@ -19,6 +19,16 @@
           <b>{{ item[1] }}</b>
         </div>
       </div>
+      <div v-if="data.strict != null" class="scope-note">
+        <AnimalTag :type="data.strict ? 'info' : 'success'">
+          {{ data.strict ? "按业务目标计数" : "按原获客规则计数" }}
+        </AnimalTag>
+        <span v-if="data.metrics.net">
+          正式 {{ data.metrics.net }} 家中，{{ data.eligible }} 家符合本批严格业务条件，{{ data.ungraded }} 家业务关系未分级。
+        </span>
+        <span v-else>本批暂无正式新增。</span>
+        <span>采购意向另行核实。</span>
+      </div>
       <p>原店找回、独立拓展 C 已含在正式净新增中。B 升 A 不重复计数，销售试探不计入正式客户。</p>
       <details v-if="hasVersions">
         <summary>版本记录 · {{ data.versions?.rule_version || "未记录规则版本" }}</summary>
@@ -59,10 +69,11 @@
             :disabled="busy"
             @click="prepare('pending_review', group)"
           >
-            复核全部{{ scope(batch) }}待查 · {{ group.length }} 批
+            复核{{ scope(batch) }}可复核批次 · {{ group.length }} 批
           </Button>
         </template>
       </div>
+      <p v-if="batch.pending && !batch.reviewable">该批次仅可离线回放，保留原目标和待查记录。</p>
       <div v-if="opened">
         <div class="filters">
           <AnimalSelect v-model="state" :options="choices('全部状态', data.rows.map(status))" />
@@ -86,7 +97,7 @@
           />
           <AnimalSelect v-model="intent" :options="choices('采购意向', data.rows.map(purchase))" />
         </div>
-        <p>筛选结果 {{ rows.length }} 家 · 主体及电话核实通过，仍需单独判断用料关系与采购意向。</p>
+        <p>筛选结果 {{ rows.length }} 家 · 主体及电话、业务关系、采购意向分别判定。</p>
         <div class="scroll">
           <table>
             <thead>
@@ -188,7 +199,8 @@
         <p>{{ scope(plan.sources[0]) }} · {{ plan.sources.length }} 批</p>
         <p class="sources">{{ plan.sources.map((s) => s.key).join("、") }}</p>
         <p v-if="plan.mode === 'pending_review'">
-          按店铺去重后仅复核待查原店。通过原有标准的客户将自动入库并同步至{{
+          共 {{ plan.sources.reduce((sum, item) => sum + item.pending, 0) }} 条待查记录。
+          按店铺去重后沿用来源批次的核实标准，仅复核原店。通过后将自动入库并同步至{{
             scope(plan.sources[0])
           }}名单。未通过的保留待查。
         </p>
@@ -404,6 +416,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.scope-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  line-height: 1.6;
+}
 .snap {
   position: relative;
   z-index: 2;

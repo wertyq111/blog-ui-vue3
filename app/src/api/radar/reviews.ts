@@ -23,6 +23,10 @@ export interface EvidenceRow {
 export interface Snapshot {
   batch: string;
   can_review: boolean;
+  strict: boolean | null;
+  goal: string | null;
+  eligible: number;
+  ungraded: number;
   metrics: {
     net: number;
     recovered: number;

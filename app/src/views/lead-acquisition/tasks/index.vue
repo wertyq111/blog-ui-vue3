@@ -126,7 +126,13 @@
                 </div>
               </td>
               <td>
-                <div class="lead-progress-wrap">
+                <div v-if="row.mode === 'pending_review'" class="cell-num">
+                  复核 {{ row.verifiedCount }} 家 · 转正 {{ row.effectiveNewCount }} 家
+                </div>
+                <div v-else-if="row.mode === 'snapshot_replay'" class="cell-num">
+                  回放 {{ row.verifiedCount }} 家 · 不入库
+                </div>
+                <div v-else class="lead-progress-wrap">
                   <div class="lead-progress-num">
                     <span class="cell-num">{{ row.effectiveNewCount }} / {{ row.targetCount }}</span>
                     <span class="lead-progress-pct">
@@ -172,7 +178,7 @@
                   <span class="lead-row-hint">{{ getDecisionModeLabel(row.decisionMode) }}</span>
                 </div>
               </td>
-              <td class="cell-mono">{{ row.budgetUsed }} / {{ row.budgetLimit || "-" }}</td>
+              <td class="cell-mono">{{ row.budgetUsed }} / {{ row.budgetLimit ?? "-" }}</td>
               <td class="cell-mono">{{ formatDateTime(row.createdAt || undefined) }}</td>
               <td>
                 <span class="tbl-actions lead-task-actions">

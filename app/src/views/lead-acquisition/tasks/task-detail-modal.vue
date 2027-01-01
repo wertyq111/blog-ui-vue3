@@ -44,7 +44,14 @@
 
         <!-- 进度与漏斗计数卡片 -->
         <div class="lead-detail-metrics">
-          <div class="lead-detail-metric lead-detail-metric--wide">
+          <div
+            v-if="task.mode === 'pending_review' || task.mode === 'snapshot_replay'"
+            class="lead-detail-metric lead-detail-metric--wide"
+          >
+            <span>{{ task.mode === "pending_review" ? "待查复核" : "离线回放 · 不入库" }}</span>
+            <strong>{{ task.shortfallReason || getTaskStatusMeta(task.status).label }}</strong>
+          </div>
+          <div v-else class="lead-detail-metric lead-detail-metric--wide">
             <div class="lead-detail-metric__head">
               <span>有效新增 / 目标数</span>
               <span class="cell-num">
@@ -80,7 +87,7 @@
           <div class="lead-detail-metric">
             <span class="lead-detail-metric__k">搜索预算消耗</span>
             <strong class="lead-detail-metric__v cell-mono">
-              {{ task.budgetUsed }} / {{ task.budgetLimit || "-" }}
+              {{ task.budgetUsed }} / {{ task.budgetLimit ?? "-" }}
             </strong>
           </div>
           <div class="lead-detail-metric">
